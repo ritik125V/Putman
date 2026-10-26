@@ -54,24 +54,84 @@ export function isLocalOrInternalUrl(urlStr: string = ''): boolean {
 
 /**
  * Execute a single step
- * 1. For localhost / private network targets: executes directly in the browser (executeSingleStep)
- * 2. For public APIs: executes via the dedicated edge runner microservice (https://run.putman.r8r.in/api)
- * 3. Falls back seamlessly to browser engine if edge runner fails
+ * 1. If running in Putman Desktop: executes directly via native OS sockets (window.putmanDesktop) with 0 CORS
+ * 2. If web: for localhost targets executes directly in the browser (executeSingleStep)
+ * 3. For public APIs: executes via the dedicated edge runner microservice (https://run.putman.r8r.in/api)
+ * 4. Falls back seamlessly to browser engine if edge runner fails
  */
 export async function executeStepClient(
   step: IWorkflowStepData,
   variablesContext: Record<string, string> = {},
   cookiesContext: Record<string, string> = {}
 ): Promise<IStepLogTelemetry> {
+  // 1. Desktop Mode: Native Rust Engine Only (0 CORS, unrestricted headers, direct OS kernel sockets)
+  // When running on desktop, all requests execute strictly through the Rust Tokio engine (no browser or backend fallback)
+  if (typeof window !== 'undefined' && (window as any).putmanDesktop?.executeStep) {
+    window.dispatchEvent(
+      new CustomEvent('putman:route-dispatched', {
+        detail: { channel: 'engine', url: step.url, method: step.method },
+      })
+    );
+    try {
+      const desktopResult = await (window as any).putmanDesktop.executeStep({
+        step,
+        variablesContext,
+        cookiesContext,
+      });
+      if (desktopResult) {
+        return desktopResult;
+      }
+      throw new Error('Native Rust core returned empty response');
+    } catch (err: any) {
+      console.error('[Putman Desktop] Native Rust Core execution error:', err);
+      // Strictly enforce desktop Rust engine: Never route to browser or cloud backend on desktop
+      return {
+        stepIndex: step.stepIndex || 1,
+        stepId: step.stepId,
+        stepName: step.name || step.stepName || 'Request',
+        method: (step.method || 'GET').toUpperCase(),
+        url: step.url,
+        status: 'error',
+        statusCode: 0,
+        statusText: 'Rust Engine Error',
+        errorMessage: err?.message || 'Failed to execute through Native Rust Engine',
+        latencyMs: 0,
+        durationMs: 0,
+        requestHeaders: step.headers || {},
+        requestBody: step.bodyPayload,
+        responseHeaders: {},
+        responseBody: { error: err?.message || 'Native Rust core execution error' },
+        responseSnippet: err?.message || 'Native Rust core execution error',
+        capturedCookies: {},
+        extractedVars: {},
+        timestamp: new Date().toISOString(),
+      };
+    }
+  }
+
   const isLocalTarget = isLocalOrInternalUrl(step.url);
 
-  // 1. Localhost / Private network: Execute directly in the browser
-  // (Edge runners cannot reach user's local machine, so browser executes directly)
+  // 2. Web Mode - Localhost / Private network: Execute directly in the browser
   if (isLocalTarget) {
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(
+        new CustomEvent('putman:route-dispatched', {
+          detail: { channel: 'direct', url: step.url, method: step.method },
+        })
+      );
+    }
     return await executeSingleStep(step, variablesContext, cookiesContext);
   }
 
-  // 2. Public Internet APIs: Execute via Putman Edge Runner (https://run.putman.r8r.in/api)
+  // 3. Web Mode - Public Internet APIs: Execute via Putman Edge Runner (https://run.putman.r8r.in/api)
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(
+      new CustomEvent('putman:route-dispatched', {
+        detail: { channel: 'backend', url: step.url, method: step.method },
+      })
+    );
+  }
+
   const runnerUrl = getApiRunnerUrl().replace(/\/$/, '');
   try {
     const res = await fetch(`${runnerUrl}/execute-step`, {
@@ -94,7 +154,14 @@ export async function executeStepClient(
     console.warn(`Edge runner via ${runnerUrl} failed, falling back to browser engine:`, err);
   }
 
-  // 3. Fallback: In-memory browser runner engine execution
+  // 4. Fallback: In-memory browser runner engine execution
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(
+      new CustomEvent('putman:route-dispatched', {
+        detail: { channel: 'direct', url: step.url, method: step.method },
+      })
+    );
+  }
   return await executeSingleStep(step, variablesContext, cookiesContext);
 }
 

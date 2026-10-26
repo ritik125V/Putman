@@ -1,7 +1,19 @@
 # 🛡️ Agent Instructions & Guardrail Rules
 
-> **CRITICAL MANDATORY DIRECTIVE FOR ALL AI AGENTS & SUBAGENTS**  
-> **READ THIS DOCUMENT FIRST BEFORE PROCEEDING WITH ANY TASK IN THIS CODEBASE.**
+> **🚨 CRITICAL MANDATORY DIRECTIVE FOR ALL AI AGENTS & SUBAGENTS 🚨**  
+> **THE ENTIRE WEBSITE CODEBASE (`WakeUpRunner`) IS CURRENTLY 100% LOCKED.**  
+> **NO AGENT IS ALLOWED TO MODIFY, CREATE, DELETE, OR REFACTOR ANY CODE, COMPONENT, STYLE, OR EVEN A SINGLE UI/HTML ELEMENT WITHOUT EXPLICIT PRIOR USER PERMISSION.**
+
+---
+
+## 0. Absolute Website Lockdown & Permission Protocol
+
+Before modifying ANY file or element in `WakeUpRunner`:
+1. **Never edit files directly**: Work in read-only analysis mode.
+2. **Diagnose and formulate the proposed changes**: Clearly explain the root cause.
+3. **Present the exact diff / code changes to the user**.
+4. **Obtain explicit user approval** before executing or saving any code modifications.
+5. **Decoupling Guarantee**: The website (`WakeUpRunner` on port 3000) and desktop application (`PutmanDesktop` on port 3334) are completely decoupled and must remain strictly isolated.
 
 ---
 

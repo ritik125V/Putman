@@ -6,9 +6,26 @@ const LOCAL_RUNS_PREFIX = 'wakeup_local_runs_';
 export const LOCAL_API_DATA_KEY = 'wakeup_local_api_data_v1';
 export const LOCAL_VARIABLES_KEY = 'wakeup_local_variables_v1';
 
+let objectIdCounter = Math.floor(Math.random() * 0xffffff);
+
+/**
+ * Generates a MongoDB-compliant 24-character hexadecimal ObjectId / Putman ID
+ * 4-byte timestamp (seconds) + 5-byte random entropy + 3-byte incrementing counter
+ */
+export function generateObjectId(): string {
+  const timestamp = Math.floor(Date.now() / 1000).toString(16).padStart(8, '0');
+  const random = Array.from({ length: 5 }, () =>
+    Math.floor(Math.random() * 256).toString(16).padStart(2, '0')
+  ).join('');
+  objectIdCounter = (objectIdCounter + 1) % 0xffffff;
+  const counterHex = objectIdCounter.toString(16).padStart(6, '0');
+  return `${timestamp}${random}${counterHex}`;
+}
+
 export interface ApiCarriedDataEntry {
   workflowId: string;
   workflowName: string;
+  apiId?: string;
   stepId: string;
   stepName: string;
   method: string;
@@ -52,28 +69,40 @@ export function migrateLocalStorageWorkflows(container: any): LocalStorageWorkfl
     workflows = [container];
   }
 
-  // Migration rules from pre-1.0.0 or raw arrays
+  // Migration rules: assign deterministic MongoDB ObjectIds for both workflows and API steps
   workflows = workflows.map((wf: any) => {
+    const workflowId =
+      wf._id && typeof wf._id === 'string' && wf._id.length === 24 && /^[0-9a-fA-F]{24}$/.test(wf._id)
+        ? wf._id
+        : (wf._id || generateObjectId());
     return {
-      _id: wf._id || `local-flow-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+      _id: workflowId,
       userId: wf.userId || 'guest-local-user',
       name: wf.name || 'Untitled Local Workflow',
       description: wf.description || '',
       steps: Array.isArray(wf.steps)
-        ? wf.steps.map((st: any, idx: number) => ({
-            stepId: st.stepId || `step-${Date.now()}-${idx}`,
-            name: st.name || `Step ${idx + 1}`,
-            url: st.url || '',
-            method: st.method || 'GET',
-            headers: st.headers || {},
-            queryParams: st.queryParams || {},
-            bodyPayload: st.bodyPayload || '',
-            expectedStatusCode: st.expectedStatusCode || 200,
-            captureCookies: st.captureCookies ?? true,
-            carryCookies: st.carryCookies ?? true,
-            extractVariables: Array.isArray(st.extractVariables) ? st.extractVariables : [],
-            skipped: Boolean(st.skipped),
-          }))
+        ? wf.steps.map((st: any, idx: number) => {
+            const apiId =
+              st.apiId ||
+              (st.stepId && st.stepId.length === 24 && /^[0-9a-fA-F]{24}$/.test(st.stepId)
+                ? st.stepId
+                : generateObjectId());
+            return {
+              apiId,
+              stepId: apiId,
+              name: st.name || `Step ${idx + 1}`,
+              url: st.url || '',
+              method: st.method || 'GET',
+              headers: st.headers || {},
+              queryParams: st.queryParams || {},
+              bodyPayload: st.bodyPayload || '',
+              expectedStatusCode: st.expectedStatusCode || 200,
+              captureCookies: st.captureCookies ?? true,
+              carryCookies: st.carryCookies ?? true,
+              extractVariables: Array.isArray(st.extractVariables) ? st.extractVariables : [],
+              skipped: Boolean(st.skipped),
+            };
+          })
         : [],
       lastRunAt: wf.lastRunAt,
       lastRunStatus: wf.lastRunStatus,
@@ -195,10 +224,13 @@ export function sanitizeUrlAndQueryParams(
  */
 export function sanitizeWorkflowConfiguration(wf: WorkflowData): WorkflowData {
   if (!wf) return wf;
+  const workflowId = wf._id || generateObjectId();
   return {
     ...wf,
+    _id: workflowId,
     steps: Array.isArray(wf.steps)
-      ? wf.steps.map((step) => {
+      ? wf.steps.map((step, idx) => {
+          const apiId = step.apiId || step.stepId || generateObjectId();
           const sanitizedHeaders: Record<string, string> = {};
           if (step.headers && typeof step.headers === 'object') {
             for (const k of Object.keys(step.headers)) {
@@ -215,6 +247,8 @@ export function sanitizeWorkflowConfiguration(wf: WorkflowData): WorkflowData {
 
           return {
             ...step,
+            apiId,
+            stepId: apiId,
             url: sanitizedUrl,
             headers: sanitizedHeaders,
             queryParams: sanitizedQueryParams,
@@ -233,13 +267,25 @@ export function hydrateWorkflowWithCarriedData(wf: WorkflowData): WorkflowData {
   if (!wf || !Array.isArray(wf.steps)) return wf;
   const store = getSeparatedApiDataStore();
 
-  const hydratedSteps = wf.steps.map((step) => {
-    const sId = step.stepId || '';
-    const dataKey = `${wf._id}::${sId}`;
-    const carried = store[dataKey] || (sId ? store[sId] : undefined);
-    if (!carried) return step;
+  const hydratedSteps = wf.steps.map((step, idx) => {
+    const apiId = step.apiId || step.stepId || '';
+    const dataKey = `${wf._id}::${apiId}`;
+    const carried =
+      store[dataKey] ||
+      (apiId ? store[apiId] : undefined) ||
+      store[`${wf._id}::step-${idx + 1}`] ||
+      store[`${wf._id}::${idx}`];
 
-    // Merge headers: preserve all blueprint keys, inject carried values where present
+    if (!carried) {
+      const stableId = apiId || generateObjectId();
+      return {
+        ...step,
+        apiId: stableId,
+        stepId: stableId,
+      };
+    }
+
+    // Concrete carried headers
     const headers: Record<string, string> = {};
     if (step.headers) {
       for (const k of Object.keys(step.headers)) {
@@ -248,13 +294,11 @@ export function hydrateWorkflowWithCarriedData(wf: WorkflowData): WorkflowData {
     }
     if (carried.headers) {
       for (const [k, v] of Object.entries(carried.headers)) {
-        if (!(k in headers)) {
-          headers[k] = v;
-        }
+        headers[k] = v;
       }
     }
 
-    // Merge queryParams
+    // Concrete carried query parameters
     const queryParams: Record<string, string> = {};
     if (step.queryParams) {
       for (const k of Object.keys(step.queryParams)) {
@@ -263,9 +307,7 @@ export function hydrateWorkflowWithCarriedData(wf: WorkflowData): WorkflowData {
     }
     if (carried.queryParams) {
       for (const [k, v] of Object.entries(carried.queryParams)) {
-        if (!(k in queryParams)) {
-          queryParams[k] = v;
-        }
+        queryParams[k] = v;
       }
     }
 
@@ -282,14 +324,18 @@ export function hydrateWorkflowWithCarriedData(wf: WorkflowData): WorkflowData {
       hydratedUrl = carried.url;
     }
 
-    // Merge bodyPayload: use carried body payload if present, else blueprint payload
+    // Use concrete carried body payload if present
     const bodyPayload =
-      carried.bodyPayload !== undefined && carried.bodyPayload !== ''
+      carried.bodyPayload !== undefined
         ? carried.bodyPayload
         : step.bodyPayload || '';
 
+    const stableId = apiId || carried.apiId || carried.stepId || generateObjectId();
+
     return {
       ...step,
+      apiId: stableId,
+      stepId: stableId,
       url: hydratedUrl,
       headers,
       queryParams,
@@ -353,33 +399,6 @@ export function getLocalWorkflows(): WorkflowData[] {
       workflows = parsed.workflows;
     }
 
-    // Auto-sanitize existing stored container if any un-sanitized values were previously saved
-    let hasUnsanitized = false;
-    for (const wf of workflows) {
-      for (const st of wf.steps || []) {
-        if (
-          Object.values(st.headers || {}).some((v) => v !== '') ||
-          Object.values(st.queryParams || {}).some((v) => v !== '') ||
-          (st.url && st.url.includes('?') && st.url.split('?')[1]?.includes('=')) ||
-          (st.bodyPayload && st.bodyPayload !== stripValuesFromPayload(st.bodyPayload))
-        ) {
-          hasUnsanitized = true;
-          break;
-        }
-      }
-      if (hasUnsanitized) break;
-    }
-    if (hasUnsanitized) {
-      for (const wf of workflows) {
-        syncCarriedDataForWorkflow(wf);
-      }
-      saveLocalContainer({
-        version: FLOW_RUNNER_STORAGE_VERSION,
-        updatedAt: new Date().toISOString(),
-        workflows,
-      });
-    }
-
     // Rehydrate workflows with separated carried data
     return workflows.map((wf) => hydrateWorkflowWithCarriedData(wf));
   } catch (err) {
@@ -405,10 +424,21 @@ export function saveLocalWorkflow(data: Partial<WorkflowData> & { name: string }
 
   const now = new Date().toISOString();
 
+  // Ensure every step has an immutable apiId/stepId
+  const preparedSteps = (data.steps || []).map((step) => {
+    const apiId = step.apiId || step.stepId || generateObjectId();
+    return {
+      ...step,
+      apiId,
+      stepId: apiId,
+    };
+  });
+
   if (existingIndex >= 0) {
     const updated: WorkflowData = {
       ...container.workflows[existingIndex],
       ...data,
+      steps: preparedSteps,
       updatedAt: now,
       isLocalOnly: true,
     };
@@ -419,12 +449,13 @@ export function saveLocalWorkflow(data: Partial<WorkflowData> & { name: string }
     saveLocalContainer(container);
     return updated;
   } else {
+    const workflowId = data._id || generateObjectId();
     const created: WorkflowData = {
-      _id: data._id || `local-flow-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+      _id: workflowId,
       userId: 'guest-local-user',
       name: data.name,
       description: data.description || '',
-      steps: data.steps || [],
+      steps: preparedSteps,
       createdAt: now,
       updatedAt: now,
       isLocalOnly: true,
@@ -853,54 +884,72 @@ export function syncCarriedDataForWorkflow(wf: WorkflowData): void {
     let changed = false;
 
     for (const step of wf.steps || []) {
-      const stepId = step.stepId || `step-${Date.now()}`;
+      const apiId = step.apiId || step.stepId || generateObjectId();
+      step.apiId = apiId;
+      step.stepId = apiId;
       const stepName = step.name || 'API Step';
-      const dataKey = `${wf._id}::${stepId}`;
+      const dataKey = `${wf._id}::${apiId}`;
 
       const { extractedParamValues } = sanitizeUrlAndQueryParams(step.url || '', step.queryParams);
-      const existingEntry = store[dataKey] || (stepId ? store[stepId] : undefined);
-      const existingHeaders = existingEntry?.headers || {};
-      const existingQuery = existingEntry?.queryParams || {};
 
-      const mergedHeaders: Record<string, string> = { ...existingHeaders };
+      const existingEntry = store[dataKey] || store[apiId];
+
+      // Headers: Live step headers are the direct source of truth
+      const headers: Record<string, string> = {};
       if (step.headers && typeof step.headers === 'object') {
         for (const [k, v] of Object.entries(step.headers)) {
-          if (v !== '' && v !== undefined && v !== null) {
-            mergedHeaders[k] = String(v);
-          } else if (!(k in mergedHeaders)) {
-            mergedHeaders[k] = '';
+          if (!k.trim()) continue;
+          const strVal = String(v ?? '');
+          // Preserve existing non-empty carried value if incoming is empty placeholder
+          if (strVal === '' && existingEntry?.headers?.[k] !== undefined && existingEntry.headers[k] !== '') {
+            headers[k] = existingEntry.headers[k];
+          } else {
+            headers[k] = strVal;
           }
         }
       }
 
-      const mergedQueryParams: Record<string, string> = { ...existingQuery, ...extractedParamValues };
+      // Query Params: Live step queryParams + any query params in URL
+      const queryParams: Record<string, string> = {};
       if (step.queryParams && typeof step.queryParams === 'object') {
         for (const [k, v] of Object.entries(step.queryParams)) {
-          if (v !== '' && v !== undefined && v !== null) {
-            mergedQueryParams[k] = String(v);
-          } else if (!(k in mergedQueryParams)) {
-            mergedQueryParams[k] = '';
+          if (!k.trim()) continue;
+          const strVal = String(v ?? '');
+          // Preserve existing non-empty carried value if incoming is empty placeholder
+          if (strVal === '' && existingEntry?.queryParams?.[k] !== undefined && existingEntry.queryParams[k] !== '') {
+            queryParams[k] = existingEntry.queryParams[k];
+          } else {
+            queryParams[k] = strVal;
           }
+        }
+      }
+      for (const [k, v] of Object.entries(extractedParamValues)) {
+        if (k.trim() && !(k in queryParams)) {
+          queryParams[k] = v;
         }
       }
 
       const bodyPayload =
-        step.bodyPayload && step.bodyPayload.trim() !== ''
+        step.bodyPayload !== undefined && step.bodyPayload !== ''
           ? step.bodyPayload
-          : existingEntry?.bodyPayload || '';
+          : existingEntry?.bodyPayload || step.bodyPayload || '';
 
-      store[dataKey] = {
+      const entry: ApiCarriedDataEntry = {
         workflowId: wf._id,
         workflowName: wf.name,
-        stepId,
+        apiId,
+        stepId: apiId,
         stepName,
         method: step.method || 'GET',
         url: step.url || '',
-        headers: mergedHeaders,
-        queryParams: mergedQueryParams,
+        headers,
+        queryParams,
         bodyPayload,
         updatedAt: now,
       };
+
+      store[dataKey] = entry;
+      store[apiId] = entry;
       changed = true;
     }
 
@@ -931,6 +980,7 @@ export function updateSeparatedApiDataValue(
       entry = {
         workflowId,
         workflowName: 'Workflow',
+        apiId: stepId,
         stepId,
         stepName: 'API Step',
         method: 'GET',
@@ -953,6 +1003,7 @@ export function updateSeparatedApiDataValue(
     }
     entry.updatedAt = new Date().toISOString();
     store[dataKey] = entry;
+    if (stepId) store[stepId] = entry;
     localStorage.setItem(LOCAL_API_DATA_KEY, JSON.stringify(store));
   } catch (err) {
     console.error('Failed to update API data value:', err);
@@ -983,13 +1034,14 @@ export function getSeparatedApiDataStore(): Record<string, ApiCarriedDataEntry> 
     const now = new Date().toISOString();
     for (const wf of workflows) {
       for (const step of wf.steps || []) {
-        const stepId = step.stepId || `step-${Date.now()}`;
+        const apiId = step.apiId || step.stepId || generateObjectId();
         const stepName = step.name || 'API Step';
-        const dataKey = `${wf._id}::${stepId}`;
-        initialStore[dataKey] = {
+        const dataKey = `${wf._id}::${apiId}`;
+        const entry: ApiCarriedDataEntry = {
           workflowId: wf._id,
           workflowName: wf.name,
-          stepId,
+          apiId,
+          stepId: apiId,
           stepName,
           method: step.method || 'GET',
           url: step.url || '',
@@ -998,6 +1050,8 @@ export function getSeparatedApiDataStore(): Record<string, ApiCarriedDataEntry> 
           bodyPayload: step.bodyPayload || '',
           updatedAt: now,
         };
+        initialStore[dataKey] = entry;
+        initialStore[apiId] = entry;
       }
     }
     localStorage.setItem(LOCAL_API_DATA_KEY, JSON.stringify(initialStore));

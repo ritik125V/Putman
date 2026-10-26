@@ -1,7 +1,13 @@
-# Putman Agent Rules - API Engine & Core Guardrails
+# Putman Agent Rules - STRICT WEBSITE LOCKDOWN & DOCUMENTATION PROTOCOL
+
+> 🔒 **THE ENTIRE WEBSITE IS 100% LOCKED FOR AI AGENTS.**
+> Any change to ANY file, component, layout, page, styling, or single element STRICTLY REQUIRES EXPLICIT USER PERMISSION FIRST.
 
 Before taking any action or generating code:
-1. READ AGENT_INSTRUCTIONS.md at the workspace root.
-2. The core API engine (src/core/engine/*), storage (src/lib/workflowLocalStorage.ts), and request/response components (src/components/JsonColorViewer.tsx, src/components/ApiResponseDrawer.tsx) are PROTECTED.
-3. NEVER modify these files without first proposing the change and receiving explicit user approval.
-4. Syntax highlighting and foldable object/array arrows are the permanent default for request and response bodies.
+1. READ `AGENTS.md`, `WEBSITE_LOCK_RULES.md`, and `docs/CORE_SERVICES_ARCHITECTURE.md`.
+2. REVIEW existing architecture documentation for the requested feature BEFORE formulating proposals or changes.
+3. NEVER modify any website file or element without proposing the exact diff and receiving explicit user approval.
+4. AFTER any approved changes, IMMEDIATELY update the relevant documentation files so they stay in sync.
+5. The core API engine (`src/core/engine/*`), storage (`src/lib/workflowLocalStorage.ts`), and request/response components (`src/components/JsonColorViewer.tsx`, `src/components/ApiResponseDrawer.tsx`) are PROTECTED.
+6. Syntax highlighting and foldable object/array arrows are the permanent default for request and response bodies.
+7. The website (port 3000) and desktop application (port 3334) are completely decoupled.

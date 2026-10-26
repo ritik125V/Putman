@@ -24,6 +24,7 @@ import {
   RefreshCw,
   Play,
   Database,
+  Zap,
 } from 'lucide-react';
 import Image from 'next/image';
 import { UserData } from '@/lib/api';

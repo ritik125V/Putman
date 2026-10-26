@@ -18,6 +18,7 @@ import {
   Download,
   Layers,
   Zap,
+  Gauge,
   Code,
   Globe,
   Settings,
@@ -99,7 +100,7 @@ import {
   IStepTelemetryForPDF,
   IWorkflowRunSummaryForPDF,
 } from '@/lib/pdfReportGenerator';
-import { saveLocalWorkflow } from '@/lib/workflowLocalStorage';
+import { saveLocalWorkflow, generateObjectId } from '@/lib/workflowLocalStorage';
 import { useWorkflowHeader } from '@/core/workflowHeaderContext';
 
 const API_SOCKET_URL = process.env.NEXT_PUBLIC_API_URL?.replace('/api', '') || 'http://localhost:5000';
@@ -326,6 +327,7 @@ export default function WorkflowDetailPage() {
   const [syncState, setSyncState] = useState<'idle' | 'editing' | 'autosaving' | 'saved' | 'error'>('idle');
   const autoSyncTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const isFirstMountRef = useRef<boolean>(true);
+  const hasLoadedInitialWorkflowRef = useRef<boolean>(false);
 
   // Keep workflowRef strictly up-to-date with latest state
   useEffect(() => {
@@ -450,9 +452,9 @@ export default function WorkflowDetailPage() {
 
   // Instantly persist workflow state to LocalStorage and React state synchronously
   const persistWorkflowState = (updatedWf: WorkflowData) => {
-    workflowRef.current = updatedWf;
-    setWorkflow(updatedWf);
-    saveLocalWorkflow(updatedWf);
+    const saved = saveLocalWorkflow(updatedWf);
+    workflowRef.current = saved;
+    setWorkflow(saved);
     setSyncState('saved');
     if (autoSyncTimeoutRef.current) {
       clearTimeout(autoSyncTimeoutRef.current);
@@ -468,7 +470,7 @@ export default function WorkflowDetailPage() {
       isFirstMountRef.current = false;
       return;
     }
-    if (!workflow || loading) return;
+    if (!hasLoadedInitialWorkflowRef.current || !workflow || loading) return;
 
     try {
       const merged: WorkflowData = {
@@ -1024,6 +1026,7 @@ export default function WorkflowDetailPage() {
       setGithubBranch(res.workflow.githubBranch || 'main');
       setGithubSecretToken(res.workflow.githubSecretToken || '');
       setNotificationEmail(res.workflow.notificationEmail || '');
+      hasLoadedInitialWorkflowRef.current = true;
     } catch (err) {
       console.error('Failed to load workflow:', err);
     } finally {
@@ -1352,8 +1355,10 @@ export default function WorkflowDetailPage() {
     
     const hasPreviousCookieCapture = currentWf.steps.some((s) => s.captureCookies !== false);
 
+    const newApiId = generateObjectId();
     const newStep: IWorkflowStepData = {
-      stepId: `step-${Date.now()}`,
+      apiId: newApiId,
+      stepId: newApiId,
       name: `Step ${currentWf.steps.length + 1}: New Request`,
       url: 'https://httpbin.org/get',
       method: 'GET',
@@ -1838,11 +1843,19 @@ export default function WorkflowDetailPage() {
               </div>
 
               <button
-                disabled
-                className="inline-flex items-center justify-center gap-1 px-2.5 py-1 bg-neutral-900/60 text-neutral-500 font-bold text-[11px] rounded-lg border-none opacity-50 cursor-not-allowed whitespace-nowrap"
+                type="button"
+                onClick={() => {
+                  if (workflow) {
+                    saveLocalWorkflow(workflow);
+                  }
+                  const stepIdParam = currentStep.stepId || `step-${activeStepIndex + 1}`;
+                  router.push(`/workflows/${workflowId}/scale-test?stepId=${encodeURIComponent(stepIdParam)}&stepIndex=${activeStepIndex}`);
+                }}
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-1 bg-gradient-to-r from-violet-600/20 to-indigo-600/20 hover:from-violet-600/35 hover:to-indigo-600/35 text-indigo-300 hover:text-white border border-indigo-500/30 hover:border-indigo-400/60 font-bold text-[11px] rounded-lg transition-all cursor-pointer whitespace-nowrap shadow-sm hover:shadow-indigo-500/20 active:scale-95"
+                title="Launch high-concurrency Scale & Load Testing for this API"
               >
-                <Globe className="w-3 h-3 text-neutral-500" />
-                <span>OAuth</span>
+                <Gauge className="w-3.5 h-3.5 text-indigo-400" />
+                <span>Scale Test</span>
               </button>
             </div>
           </div>

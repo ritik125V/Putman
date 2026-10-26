@@ -1,0 +1,212 @@
+# 🏛️ Putman Core Services Architecture & Modularization Specification
+
+> **Official Engineering Reference & Service Decoupling Guide**  
+> *Version:* `1.0.0`  
+> *Target System:* `WakeUpRunner` (Website)  
+> *Purpose:* Modular service definition allowing each core capability to be understood, developed, tested, and scaled independently.
+
+---
+
+## Table of Contents
+1. [Architecture Philosophy & Service Isolation Model](#1-architecture-philosophy--service-isolation-model)
+2. [Service 1: AutoSave & Storage Service](#service-1-autosave--storage-service)
+3. [Service 2: Single Step Execution Service](#service-2-single-step-execution-service)
+4. [Service 3: Workflow Orchestration & Run Flow Service](#service-3-workflow-orchestration--run-flow-service)
+5. [Service 4: Scale & High-Concurrency Benchmark Service](#service-4-scale--high-concurrency-benchmark-service)
+6. [Service 5: Session, Cookies & Variables Service](#service-5-session-cookies--variables-service)
+7. [Service 6: Code Parser & Endpoint Discovery Service](#service-6-code-parser--endpoint-discovery-service)
+8. [Service 7: Telemetry, PDF Reporting & JSON Viewer Service](#service-7-telemetry-pdf-reporting--json-viewer-service)
+9. [Service Independence & Interface Matrix](#9-service-independence--interface-matrix)
+
+---
+
+## 1. Architecture Philosophy & Service Isolation Model
+
+To prevent regressions, UI locking issues, and tangled dependencies, every capability in `WakeUpRunner` is defined as an **independent service** adhering to the following rules:
+
+1. **Single Responsibility**: Each service manages one logical domain (e.g., storage, single execution, benchmark, etc.).
+2. **Explicit Public Interface**: Services expose strict TypeScript contracts. Internal implementation details (e.g. LocalStorage keys or Web Worker setup) are not leaked into React components.
+3. **Decoupled State**: Services do not mutate global UI state directly; they communicate via functional return values or event emitters.
+4. **Independent Testability**: Every service must be verifiable via standalone unit tests without booting the full Next.js application.
+
+```
+┌────────────────────────────────────────────────────────────────────────┐
+│                        PUTMAN CORE SERVICES MAP                        │
+└────────────────────────────────────────────────────────────────────────┘
+
+     [Service 1: AutoSave & Storage] ◄───► [Service 5: Session & Cookies]
+                   ▲                                    ▲
+                   │                                    │
+     [Service 2: Step Execution]     ◄───► [Service 3: Workflow Runner]
+                   │
+                   ▼
+     [Service 4: Scale Test Engine]  ◄───► [Service 7: Telemetry & Viewer]
+                   ▲
+                   │
+     [Service 6: Code Discovery]
+```
+
+---
+
+## Service 1: AutoSave & Storage Service (MongoDB ObjectId Standard)
+
+### 📌 Role & Responsibility
+Manages all local-first persistence, sanitized blueprints, carried secret separation, autosave debouncing, and optional cloud synchronization using a deterministic **MongoDB-style ObjectId / Putman ID** identity system.
+
+### 🔑 Identity Model: MongoDB ObjectId Architecture
+To guarantee 100% data integrity, eliminate shifting IDs, and prepare for frictionless cloud sync:
+1. **Workflow ID (`workflowId` / `_id`)**: Every registered workflow receives a unique 24-character hexadecimal MongoDB-compliant ObjectId (e.g., `671c4a18f29d3c4e5a001a1b`).
+2. **API ID (`apiId`)**: Every registered API step inside a workflow receives its own immutable, unique 24-character ObjectId (e.g., `671c4a20f29d3c4e5a001a1c`).
+3. **Key-Value Pair Association**: Every `apiId` has an API configuration and its associated key-value pairs (headers, query parameters, body payload) permanently keyed by `${workflowId}::${apiId}`.
+
+### 📂 File Locations & Boundaries
+- Primary: `src/lib/workflowLocalStorage.ts`
+- Secondary: `src/lib/api.ts` (Storage CRUD bridges)
+- Storage Keys:
+  - `wakeup_local_workflows_v1`: Sanitized API blueprints (keys preserved, values converted to empty placeholders, immutable `workflowId` and `apiId` preserved).
+  - `wakeup_local_api_data_v1`: Concrete carried key-values (headers, query parameters, request body payloads) keyed by `${workflowId}::${apiId}`.
+  - `wakeup_local_runs_${id}`: Up to 20 historical execution reports per workflow.
+
+### 📥 Inputs / 📤 Outputs
+- **Input**: Complete or partial `WorkflowData` with live user inputs.
+- **Output**: Persisted sanitized blueprint + synchronized carried store; hydrated `WorkflowData` for UI and runner.
+
+### 🔒 Isolation & Integrity Guardrails
+1. **Strictly Read-Only Load Pipeline**: Read operations such as `getLocalWorkflows()` and `getLocalWorkflowById(id)` must never mutate or write to LocalStorage, preventing accidental data erasure during hydration or page refreshes.
+2. **Defensive Carried Store Preservation**: In `syncCarriedDataForWorkflow`, if an incoming step payload contains empty placeholder values (`""`), any existing non-empty carried values in `wakeup_local_api_data_v1` are strictly preserved rather than overwritten.
+3. **Synchronous React State Propagation**: Components calling `saveLocalWorkflow` (e.g. `persistWorkflowState` in the editor) must immediately set their React state to the returned hydrated workflow instance to maintain stable `workflowId` and `apiId` references across all sub-components.
+4. **Zero Direct LocalStorage Access**: Components must never directly manipulate `localStorage.getItem('wakeup_local_...')`. All read/write operations funnel through:
+- `saveLocalWorkflow(data)`
+- `getLocalWorkflowById(id)`
+- `getLocalWorkflows()`
+- `deleteLocalWorkflow(id)`
+
+---
+
+## Service 2: Single Step Execution Service
+
+### 📌 Role & Responsibility
+Executes an individual HTTP step natively with dynamic variable interpolation, cookie injection, status assertions, and telemetry collection.
+
+### 📂 File Locations & Boundaries
+- Routing Gateway: `src/core/engine/runnerClient.ts` (`executeStepClient`)
+- Execution Engine: `src/core/engine/runnerEngine.ts` (`executeSingleStep`)
+- Contracts: `src/core/engine/types.ts` (`IStepLogTelemetry`, `IWorkflowStepData`)
+
+### 🌐 Dual Routing Pipeline (Website)
+For the website, exactly **two** execution paths exist (extension / bypass mode is disabled):
+1. **Direct Browser Loopback (Localhost & Private Subnets)**: If the target URL points to `127.0.0.1`, `localhost`, `0.0.0.0`, or private IP ranges, the browser executes the call directly (`executeSingleStep`) with 0 external network hops.
+2. **Putman Edge Runner (Public APIs)**: If the target is a public internet API, the request routes through the Putman Cloudflare Edge Runner (`https://run.putman.r8r.in/api/execute-step`), falling back to direct browser execution if the edge proxy is unreachable.
+*(Note: On Putman Desktop, requests route strictly via the native Rust Tokio core engine.)*
+
+### 📥 Inputs / 📤 Outputs
+- **Input**: `step: IWorkflowStepData`, `variablesContext: Record<string, string>`, `cookiesContext: Record<string, string>`.
+- **Output**: `IStepLogTelemetry` (status code, latency, headers, response body, captured cookies, extracted variables).
+
+---
+
+## Service 3: Workflow Orchestration & Run Flow Service
+
+### 📌 Role & Responsibility
+Executes full multi-step workflow journeys in order, carrying forward cookies and extracted variables between steps, handling skipped steps, and aggregating execution summaries.
+
+### 📂 File Locations & Boundaries
+- Engine: `src/core/engine/runnerEngine.ts` (`executeFlowClient`)
+- Client Hook: `src/features/workflow-editor/hooks/useWorkflowRunner.ts`
+- Reports: `src/lib/pdfReportGenerator.ts`
+
+### 🔄 Execution Flow
+```
+Step 1 ──► [Capture Set-Cookie / Extract Vars] ──► Inject into Jar
+                                                          │
+Step 2 ◄── Inject {{vars}} & Cookie Header ───────────────┘
+```
+1. Evaluates step status against `expectedStatusCode`.
+2. Extracts variables using JSONPath expressions (`extractVariables`).
+3. Updates `liveCookieJar` from `Set-Cookie` headers.
+4. Streams real-time progress callbacks (`onStepCompleted`).
+5. Generates final `IWorkflowRunSummary`.
+
+---
+
+## Service 4: Scale & High-Concurrency Benchmark Service
+
+### 📌 Role & Responsibility
+Executes high-concurrency load and scale tests against single endpoints or workflow flows, generating real-time throughput, latency percentiles (p50, p90, p95, p99), error rates, and historical benchmark diffs.
+
+### 📂 File Locations & Boundaries
+- Page & Dashboard: `src/app/workflows/[id]/scale-test/page.tsx`
+- Web Multi-Worker Engine: `src/lib/scaleWorker.ts`
+- Native Rust Tauri / Tokio Engine Bridge: `src/lib/tauriBridge.ts`
+- Benchmark Storage: `putman_scale_benchmarks_v1`
+
+### 📊 Capabilities & UI Design
+- **Engine**: On the website, executes via multi-threaded Web Workers (`scaleWorker.ts`) emulating realistic browser traffic with 0 external dependencies. On desktop, executes via native Rust raw OS sockets (`tauriBridge.ts`).
+- **Loopback Socket Sharding**: Enabled by default to rotate workers across local interfaces (`127.0.0.1`–`127.0.0.8`) and bypass the browser's 6-socket pool limit automatically.
+- **Scrollable Configuration**: Modal dialog features a responsive scrollable container (`max-h-[85vh] overflow-y-auto`).
+- **Metrics Computed**: Latency distribution (Min, Mean, p50, p90, p95, p99, Max), RPS, Error %, Throughput (MB/s).
+- **Historical Comparison**: Baseline pinning (`markAsBaseline`), previous run overlay, Grafana-style visual telemetry graphs.
+
+---
+
+## Service 5: Session, Cookies & Variables Service
+
+### 📌 Role & Responsibility
+Maintains runtime state across execution sessions: active cookie jars, environment variables, interpolated tokens, and OAuth tokens.
+
+### 📂 File Locations & Boundaries
+- Storage Key: `wakeup_local_variables_v1`
+- Utilities: `src/lib/workflowLocalStorage.ts` (`getLocalVariablesStore`, `saveLocalVariablesStore`)
+- UI Context: `src/features/workflow-editor/context/WorkflowVariablesContext.tsx`
+
+### 🔑 Key Responsibilities
+- Separates transient interactive session cookies from persistent workflow definitions.
+- Provides `interpolateVariables(template, dict)` utility supporting `{{varName}}` bracket expressions.
+- Prevents cross-step cookie leakage when `carryCookies: false` is configured.
+
+---
+
+## Service 6: Code Parser & Endpoint Discovery Service
+
+### 📌 Role & Responsibility
+Inspects GitHub repositories or uploaded source code to automatically parse and extract HTTP endpoints, methods, and parameters, converting them into ready-to-test workflow steps.
+
+### 📂 File Locations & Boundaries
+- AST & Regex Parsers: `src/lib/codeParser.ts`
+- Supported Frameworks:
+  - Express.js (`app.get`, `router.post`)
+  - FastAPI / Flask (`@app.get`, `@router.post`)
+  - Django (`path('api/...', ...)`)
+  - Spring Boot (`@GetMapping`, `@PostMapping`)
+  - Next.js App & Pages Router API routes
+
+---
+
+## Service 7: Telemetry, PDF Reporting & JSON Viewer Service
+
+### 📌 Role & Responsibility
+High-performance visual inspection of request and response payloads, syntax tokenization, collapsible tree rendering, and executive PDF generation.
+
+### 📂 File Locations & Boundaries
+- Postman Syntax Highlighter: `src/components/JsonColorViewer.tsx`
+- Response Drawer: `src/components/ApiResponseDrawer.tsx`
+- PDF Report Engine: `src/lib/pdfReportGenerator.ts`
+
+### 🎨 Rendering Specifications
+- **Syntax Tokens**: Keys in cyan, strings in emerald, numbers in orange, booleans in purple, variables in amber, structural braces in slate.
+- **Tree Folding**: Collapsible `▼` (expanded) and `▶` (collapsed) controls for nested `{ ... }` and `[ ... ]` blocks by default.
+- **Dark Mode**: High contrast, 0 visible borders, rounded corners (`rounded-xl`).
+
+---
+
+## 9. Service Independence & Interface Matrix
+
+| Service | Primary Module | Depends On | Zero-CORS Support | Pure Unit Testable? |
+| :--- | :--- | :--- | :--- | :--- |
+| **AutoSave** | `src/lib/workflowLocalStorage.ts` | LocalStorage | N/A | ✅ Yes |
+| **Execute Step** | `src/core/engine/runnerEngine.ts` | `fetch`, Session Jar | ✅ Yes (Browser / Rust) | ✅ Yes |
+| **Run Flow** | `src/core/engine/runnerEngine.ts` | Execute Step, Storage | ✅ Yes | ✅ Yes |
+| **Scale Test** | `src/lib/scaleWorker.ts` | Web Worker / Rust Core | ✅ Yes | ✅ Yes |
+| **Session & Cookies** | `src/lib/workflowLocalStorage.ts` | LocalStorage | N/A | ✅ Yes |
+| **Code Parser** | `src/lib/codeParser.ts` | Static Code Strings | N/A | ✅ Yes |
+| **Telemetry & PDF**| `src/components/JsonColorViewer.tsx`| Telemetry Objects | N/A | ✅ Yes |

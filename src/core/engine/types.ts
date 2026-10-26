@@ -6,6 +6,7 @@ export interface IWorkflowVariableExtract {
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD' | 'OPTIONS';
 
 export interface IWorkflowStepData {
+  apiId?: string;
   stepId?: string;
   stepIndex?: number;
   name?: string;
@@ -33,14 +34,17 @@ export interface IStepLogTelemetry {
   requestHeaders: Record<string, string>;
   requestBody?: string;
   statusCode: number;
+  statusText?: string;
   responseHeaders?: Record<string, string>;
   responseBody?: any;
   responseSnippet?: string;
   latencyMs: number;
+  durationMs?: number;
   status: 'success' | 'failed' | 'error' | 'skipped';
   errorMessage?: string;
   capturedCookies?: Record<string, string>;
   extractedVars?: Record<string, string>;
+  extractedVariables?: Record<string, string>;
   timestamp: string;
 }
 
