@@ -410,7 +410,7 @@ export default function ScaleTestPage() {
   const [streamFilter, setStreamFilter] = useState<'all' | 'errors' | 'passed'>('all');
 
   // Putman Desktop integration
-  const [isDesktop, setIsDesktop] = useState<boolean>(true);
+  const [isDesktop, setIsDesktop] = useState<boolean>(false);
 
   useEffect(() => {
     setIsDesktop(isTauriDesktop());
@@ -1329,11 +1329,13 @@ export default function ScaleTestPage() {
             </span>
           </div>
 
-          {/* Native Desktop Engine Indicator */}
-          <div className="flex items-center gap-1.5 px-2.5 py-1.5 bg-[#FF6C37]/10 text-[#FF8A5C] border border-[#FF6C37]/25 rounded-xl text-[10px] font-bold tracking-wider">
-            <Zap className="w-3.5 h-3.5 text-[#FF6C37]" />
-            <span>Native OS Sockets (50k+ RPS)</span>
-          </div>
+          {/* Engine Environment Indicator (Desktop Only) */}
+          {isDesktop && (
+            <div className="flex items-center gap-1.5 px-2.5 py-1.5 bg-emerald-500/10 text-emerald-400 border border-emerald-500/25 rounded-xl text-[10px] font-bold tracking-wider">
+              <Zap className="w-3.5 h-3.5 text-emerald-400" />
+              <span>Native OS Sockets (AutoCannon Engine)</span>
+            </div>
+          )}
 
           {isRunning && (
             <div className="flex items-center gap-1.5 px-2.5 py-1.5 bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 rounded-xl text-[10px] font-bold tracking-wider animate-pulse">
@@ -1343,6 +1345,30 @@ export default function ScaleTestPage() {
           )}
         </div>
       </header>
+
+      {/* Browser Environment Notice Banner (Web Only) */}
+      {!isDesktop && (
+        <div className="bg-gradient-to-r from-amber-500/10 via-[#18181c] to-[#121214] border-b border-amber-500/20 px-4 py-2.5">
+          <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-6 h-6 rounded-lg bg-amber-500/20 text-amber-400 flex items-center justify-center shrink-0">
+                <AlertTriangle className="w-3.5 h-3.5" />
+              </div>
+              <p className="text-neutral-300 text-[11px] leading-relaxed m-0">
+                <strong className="text-amber-400">Notice:</strong> This is a browser-based scale test and is not 100% accurate due to browser compatibility, thread sandboxing, and socket queue limits. For accurate, industry-grade scale testing (AutoCannon-grade raw OS sockets with true wire latency), <span className="text-white font-semibold">download the Putman Desktop app instead</span>.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => window.open('https://github.com/ritik-k-2003/WakeUpRunner/releases', '_blank')}
+              className="px-3 py-1.5 bg-[#FF6C37] hover:bg-[#FF8A5C] text-white font-bold text-[11px] rounded-lg transition-all flex items-center gap-1.5 border-none cursor-pointer shrink-0 shadow-md active:scale-95"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>Download Desktop App</span>
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Live Load Test Progress Strip */}
       {isRunning && (
@@ -1412,14 +1438,6 @@ export default function ScaleTestPage() {
               </span>
               <span className="text-neutral-600">•</span>
               <span className="text-white">{rampUpMode === 'instant' ? 'Instant Peak' : 'Linear Ramp'}</span>
-              {enableSocketSharding && isTargetLocal && (
-                <>
-                  <span className="text-neutral-600">•</span>
-                  <span className="text-amber-400 font-bold flex items-center gap-1">
-                    <Zap className="w-3 h-3" /> Sharded
-                  </span>
-                </>
-              )}
               {pacingMs > 0 && (
                 <>
                   <span className="text-neutral-600">•</span>
@@ -1652,34 +1670,6 @@ export default function ScaleTestPage() {
             </div>
           </div>
         </section>
-
-        {/* Putman Desktop Open Source Promo Card (Only shown on web to guide users to the desktop app) */}
-        {!isDesktop && (
-          <section className="bg-gradient-to-r from-[#161619] to-[#121214] border border-neutral-800/90 p-4 rounded-2xl flex flex-wrap items-center justify-between gap-4 shadow-xl">
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-[#FF6C37]/15 border border-[#FF6C37]/30 flex items-center justify-center text-[#FF6C37] shrink-0">
-                <Zap className="w-5 h-5 fill-current" />
-              </div>
-              <div>
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="font-bold text-white text-xs">Need 50,000+ RPS Wire Testing?</span>
-                  <span className="px-2 py-0.5 rounded text-[9px] bg-emerald-500/20 text-emerald-400 font-bold tracking-wider">100% FREE &amp; OPEN SOURCE</span>
-                </div>
-                <p className="text-[11px] text-neutral-400 m-0 leading-relaxed pt-0.5">
-                  Browser sandboxes cap in-tab socket queues. <strong>Putman Desktop</strong> runs native Rust raw OS sockets directly on your machine with true 0ms wire latency.
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => window.open('https://github.com/ritik-k-2003/WakeUpRunner/releases', '_blank')}
-              className="px-4 py-2 bg-[#FF6C37] hover:bg-[#FF8A5C] text-white font-bold text-xs rounded-xl transition-all cursor-pointer border-none flex items-center gap-2 shadow-lg active:scale-95 shrink-0"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span>Download Desktop App (~10MB)</span>
-            </button>
-          </section>
-        )}
 
         {/* Row 4: The Two Core Load Testing Graphs */}
         <section className="grid grid-cols-1 lg:grid-cols-2 gap-4">

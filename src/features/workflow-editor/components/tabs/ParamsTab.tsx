@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Plus, Trash2, CheckSquare, Square } from 'lucide-react';
 import { KeyValuePair } from '../../types';
 
@@ -10,62 +10,97 @@ interface ParamsTabProps {
   disabled?: boolean;
 }
 
+function normalizeToRows(params: Record<string, string> | KeyValuePair[]): KeyValuePair[] {
+  if (Array.isArray(params)) {
+    return params.length > 0 ? params : [{ key: '', value: '', enabled: true }];
+  }
+  if (params && typeof params === 'object') {
+    const keys = Object.keys(params);
+    if (keys.length === 0) return [{ key: '', value: '', enabled: true }];
+    return keys.map((k) => ({
+      key: k,
+      value: String(params[k] || ''),
+      enabled: true,
+    }));
+  }
+  return [{ key: '', value: '', enabled: true }];
+}
+
+function rowsToRecord(rows: KeyValuePair[]): Record<string, string> {
+  const record: Record<string, string> = {};
+  for (const r of rows) {
+    if (r.enabled !== false && r.key.trim()) {
+      record[r.key.trim()] = r.value;
+    }
+  }
+  return record;
+}
+
 export function ParamsTab({ params, onChange, disabled }: ParamsTabProps) {
-  // Normalize params to KeyValuePair[]
-  const rows: KeyValuePair[] = useMemo(() => {
-    if (Array.isArray(params)) {
-      return params.length > 0 ? params : [{ key: '', value: '', enabled: true }];
+  const [localRows, setLocalRows] = useState<KeyValuePair[]>(() => normalizeToRows(params));
+  const isInternalUpdateRef = useRef(false);
+
+  // Sync external params changes (e.g. step switch or external URL edit)
+  useEffect(() => {
+    if (isInternalUpdateRef.current) {
+      isInternalUpdateRef.current = false;
+      return;
     }
-    if (params && typeof params === 'object') {
-      const keys = Object.keys(params);
-      if (keys.length === 0) return [{ key: '', value: '', enabled: true }];
-      return keys.map((k) => ({
-        key: k,
-        value: String(params[k] || ''),
-        enabled: true,
-      }));
-    }
-    return [{ key: '', value: '', enabled: true }];
+    setLocalRows(normalizeToRows(params));
   }, [params]);
 
   const emitChange = (newRows: KeyValuePair[]) => {
-    const record: Record<string, string> = {};
-    for (const r of newRows) {
-      if (r.enabled !== false && r.key.trim()) {
-        record[r.key.trim()] = r.value;
-      }
-    }
-    onChange(record);
+    setLocalRows(newRows);
+    isInternalUpdateRef.current = true;
+    onChange(rowsToRecord(newRows));
   };
 
   const handleUpdateRow = (index: number, field: 'key' | 'value' | 'enabled', val: any) => {
-    const updated = [...rows];
+    const updated = [...localRows];
     updated[index] = { ...updated[index], [field]: val };
     emitChange(updated);
   };
 
   const handleAddRow = () => {
-    emitChange([...rows, { key: '', value: '', enabled: true }]);
+    setLocalRows([...localRows, { key: '', value: '', enabled: true }]);
   };
 
   const handleDeleteRow = (index: number) => {
-    const updated = rows.filter((_, i) => i !== index);
+    const updated = localRows.filter((_, i) => i !== index);
     emitChange(updated.length ? updated : [{ key: '', value: '', enabled: true }]);
   };
+
+  const handleClearAll = () => {
+    emitChange([{ key: '', value: '', enabled: true }]);
+  };
+
+  const hasParams = localRows.some((r) => r.key.trim() !== '' || r.value.trim() !== '');
 
   return (
     <div className="flex flex-col space-y-2 font-mono text-xs">
       <div className="flex items-center justify-between text-neutral-400 text-[11px] px-1">
         <span>Query Parameters (Appended as <code>?key=value</code>)</span>
-        <button
-          type="button"
-          onClick={handleAddRow}
-          disabled={disabled}
-          className="flex items-center gap-1 text-[#FF6C37] hover:text-[#FF8A5C] transition-colors font-sans font-semibold cursor-pointer border-none"
-        >
-          <Plus className="w-3.5 h-3.5" />
-          <span>Add Param</span>
-        </button>
+        <div className="flex items-center gap-2">
+          {hasParams && (
+            <button
+              type="button"
+              onClick={handleClearAll}
+              disabled={disabled}
+              className="px-2 py-0.5 bg-[#161619] hover:bg-[#202026] text-neutral-400 hover:text-rose-400 text-[10px] font-semibold rounded transition-colors cursor-pointer border-none"
+            >
+              Clear All
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={handleAddRow}
+            disabled={disabled}
+            className="flex items-center gap-1 text-[#FF6C37] hover:text-[#FF8A5C] transition-colors font-sans font-semibold cursor-pointer border-none"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Add Param</span>
+          </button>
+        </div>
       </div>
 
       <div className="rounded-xl overflow-hidden bg-[#0d0d10]">
@@ -79,7 +114,7 @@ export function ParamsTab({ params, onChange, disabled }: ParamsTabProps) {
             </tr>
           </thead>
           <tbody>
-            {rows.map((row, idx) => (
+            {localRows.map((row, idx) => (
               <tr key={idx} className="group hover:bg-neutral-900/40 transition-colors">
                 <td className="py-1.5 px-3 text-center">
                   <button
@@ -112,7 +147,7 @@ export function ParamsTab({ params, onChange, disabled }: ParamsTabProps) {
                     onChange={(e) => handleUpdateRow(idx, 'value', e.target.value)}
                     disabled={disabled}
                     placeholder="e.g. 1 or {{pageIndex}}"
-                    className="w-full bg-transparent text-neutral-200 placeholder-neutral-700 outline-none font-mono text-xs"
+                    className="w-full bg-transparent text-amber-300 placeholder-neutral-700 outline-none font-mono text-xs"
                   />
                 </td>
                 <td className="py-1.5 px-3 text-center">

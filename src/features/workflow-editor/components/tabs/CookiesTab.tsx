@@ -1,18 +1,32 @@
 'use client';
 
 import React from 'react';
-import { Cookie, CheckSquare, Square, Info } from 'lucide-react';
+import { Sparkles, CheckSquare, Square, Info } from 'lucide-react';
 
 interface CookiesTabProps {
   captureCookies: boolean;
   useCookies: boolean;
-  onUpdate: (field: 'captureCookies' | 'useCookies', val: boolean) => void;
+  onUpdate: (field: 'captureCookies' | 'useCookies' | 'carryCookies', val: boolean) => void;
+  hasPreviousCookieCapture?: boolean;
   disabled?: boolean;
 }
 
-export function CookiesTab({ captureCookies, useCookies, onUpdate, disabled }: CookiesTabProps) {
+export function CookiesTab({
+  captureCookies,
+  useCookies,
+  onUpdate,
+  hasPreviousCookieCapture,
+  disabled,
+}: CookiesTabProps) {
   return (
     <div className="flex flex-col space-y-4 text-xs font-sans">
+      {hasPreviousCookieCapture && (
+        <div className="p-3 bg-[#18181c] text-emerald-400 rounded-xl flex items-center gap-2 text-[11px] font-bold border-none">
+          <Sparkles className="w-4 h-4 text-emerald-400 flex-shrink-0" />
+          <span>Previous step captures cookies! Cookie carryover is active.</span>
+        </div>
+      )}
+
       <div className="p-3 bg-neutral-900/60 rounded-xl border-none flex items-start gap-2.5">
         <Info className="w-4 h-4 text-[#FF8A5C] mt-0.5 shrink-0" />
         <div className="text-neutral-400 text-[11px] leading-relaxed">
@@ -33,7 +47,7 @@ export function CookiesTab({ captureCookies, useCookies, onUpdate, disabled }: C
             type="button"
             onClick={() => onUpdate('useCookies', !useCookies)}
             disabled={disabled}
-            className="mt-0.5 text-neutral-400 cursor-pointer border-none"
+            className="mt-0.5 text-neutral-400 cursor-pointer border-none bg-transparent"
           >
             {useCookies ? (
               <CheckSquare className="w-4 h-4 text-emerald-400" />
@@ -60,7 +74,7 @@ export function CookiesTab({ captureCookies, useCookies, onUpdate, disabled }: C
             type="button"
             onClick={() => onUpdate('captureCookies', !captureCookies)}
             disabled={disabled}
-            className="mt-0.5 text-neutral-400 cursor-pointer border-none"
+            className="mt-0.5 text-neutral-400 cursor-pointer border-none bg-transparent"
           >
             {captureCookies ? (
               <CheckSquare className="w-4 h-4 text-emerald-400" />

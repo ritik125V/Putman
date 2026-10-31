@@ -42,11 +42,14 @@ When porting an approved feature from Website to Desktop:
    - Ask: *"Do you approve merging [Feature Name] into Desktop (`PutmanDesktop`)?"*
 4. **Apply Changes**:
    - Update the files in `PutmanDesktop/`.
-   - Copy standalone build with dotfiles included:
+   - Build Next.js in `WakeUpRunner`: `npm run build`
+   - Run the automated standalone sync script:
      ```bash
-     cp -a /home/ritikk/Projects/WakeUpRunner/.next/standalone/. /home/ritikk/Projects/PutmanDesktop/standalone/
-     cp -r /home/ritikk/Projects/WakeUpRunner/.next/static /home/ritikk/Projects/PutmanDesktop/standalone/.next/
-     cp -r /home/ritikk/Projects/WakeUpRunner/public /home/ritikk/Projects/PutmanDesktop/standalone/
+     /home/ritikk/Projects/PutmanDesktop/scripts/sync-standalone.sh
+     ```
+   - If Rust core was updated, recompile via:
+     ```bash
+     /home/ritikk/Projects/PutmanDesktop/scripts/build-rust.sh
      ```
    - Clear Electron cache if needed: `rm -rf ~/.config/putman-desktop/Cache ~/.config/putman-desktop/'Code Cache'`
 5. **Verify**:

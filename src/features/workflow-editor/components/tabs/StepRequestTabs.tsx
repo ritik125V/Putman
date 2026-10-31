@@ -8,13 +8,15 @@ import { ParamsTab } from './ParamsTab';
 import { HeadersTab } from './HeadersTab';
 import { CookiesTab } from './CookiesTab';
 import { VariablesTab } from './VariablesTab';
-import { IWorkflowStepData } from '@/lib/api';
+import { IWorkflowStepData } from '@/core/engine/types';
 
 interface StepRequestTabsProps {
   activeTab: StepEditorTab;
   onTabChange: (tab: StepEditorTab) => void;
   step: IWorkflowStepData;
   onUpdateStep: (updates: Partial<IWorkflowStepData>) => void;
+  onSyncParams?: (params: Record<string, string>) => void;
+  hasPreviousCookieCapture?: boolean;
   disabled?: boolean;
 }
 
@@ -23,6 +25,8 @@ export function StepRequestTabs({
   onTabChange,
   step,
   onUpdateStep,
+  onSyncParams,
+  hasPreviousCookieCapture,
   disabled,
 }: StepRequestTabsProps) {
   const queryCount = Object.keys(step.queryParams || {}).length;
@@ -33,13 +37,13 @@ export function StepRequestTabs({
   return (
     <div className="space-y-3 my-2 flex-1 flex flex-col justify-start w-full min-w-0 overflow-hidden">
       {/* Navigation Bar */}
-      <div className="flex items-center gap-6 pt-1 pb-0 border-b border-neutral-800 text-xs overflow-x-auto flex-nowrap scrollbar-thin w-full font-mono">
+      <div className="flex items-center gap-6 pt-1 pb-0 border-none text-xs overflow-x-auto flex-nowrap scrollbar-thin w-full font-mono">
         <button
           type="button"
           onClick={() => onTabChange('body')}
           className={`pb-2 transition-all flex items-center gap-1.5 whitespace-nowrap text-xs cursor-pointer border-t-0 border-x-0 border-b-2 bg-transparent ${
             activeTab === 'body'
-              ? 'border-[#f5f0e8] text-white font-bold'
+              ? 'border-[#FF6C37] text-white font-bold'
               : 'border-transparent text-neutral-400 hover:text-neutral-200 font-medium'
           }`}
         >
@@ -53,7 +57,7 @@ export function StepRequestTabs({
           onClick={() => onTabChange('params')}
           className={`pb-2 transition-all flex items-center gap-1.5 whitespace-nowrap text-xs cursor-pointer border-t-0 border-x-0 border-b-2 bg-transparent ${
             activeTab === 'params'
-              ? 'border-[#f5f0e8] text-white font-bold'
+              ? 'border-[#FF6C37] text-white font-bold'
               : 'border-transparent text-neutral-400 hover:text-neutral-200 font-medium'
           }`}
         >
@@ -71,7 +75,7 @@ export function StepRequestTabs({
           onClick={() => onTabChange('headers')}
           className={`pb-2 transition-all flex items-center gap-1.5 whitespace-nowrap text-xs cursor-pointer border-t-0 border-x-0 border-b-2 bg-transparent ${
             activeTab === 'headers'
-              ? 'border-[#f5f0e8] text-white font-bold'
+              ? 'border-[#FF6C37] text-white font-bold'
               : 'border-transparent text-neutral-400 hover:text-neutral-200 font-medium'
           }`}
         >
@@ -89,7 +93,7 @@ export function StepRequestTabs({
           onClick={() => onTabChange('cookies')}
           className={`pb-2 transition-all flex items-center gap-1.5 whitespace-nowrap text-xs cursor-pointer border-t-0 border-x-0 border-b-2 bg-transparent ${
             activeTab === 'cookies'
-              ? 'border-[#f5f0e8] text-white font-bold'
+              ? 'border-[#FF6C37] text-white font-bold'
               : 'border-transparent text-neutral-400 hover:text-neutral-200 font-medium'
           }`}
         >
@@ -102,7 +106,7 @@ export function StepRequestTabs({
           onClick={() => onTabChange('variables')}
           className={`pb-2 transition-all flex items-center gap-1.5 whitespace-nowrap text-xs cursor-pointer border-t-0 border-x-0 border-b-2 bg-transparent ${
             activeTab === 'variables'
-              ? 'border-[#f5f0e8] text-white font-bold'
+              ? 'border-[#FF6C37] text-white font-bold'
               : 'border-transparent text-neutral-400 hover:text-neutral-200 font-medium'
           }`}
         >
@@ -117,7 +121,7 @@ export function StepRequestTabs({
       </div>
 
       {/* Tab Panels */}
-      <div className="pt-2 flex-1">
+      <div className="pt-2 flex-1 flex flex-col min-h-0 overflow-y-auto pr-1">
         {activeTab === 'body' && (
           <BodyPayloadTab
             body={step.bodyPayload || ''}
@@ -129,7 +133,13 @@ export function StepRequestTabs({
         {activeTab === 'params' && (
           <ParamsTab
             params={step.queryParams || {}}
-            onChange={(queryParams) => onUpdateStep({ queryParams })}
+            onChange={(queryParams) => {
+              if (onSyncParams) {
+                onSyncParams(queryParams);
+              } else {
+                onUpdateStep({ queryParams });
+              }
+            }}
             disabled={disabled}
           />
         )}
@@ -144,9 +154,16 @@ export function StepRequestTabs({
 
         {activeTab === 'cookies' && (
           <CookiesTab
-            captureCookies={Boolean(step.captureCookies)}
-            useCookies={Boolean(step.useCookies)}
-            onUpdate={(field, val) => onUpdateStep({ [field]: val })}
+            captureCookies={step.captureCookies !== false}
+            useCookies={step.carryCookies !== false && step.useCookies !== false}
+            hasPreviousCookieCapture={hasPreviousCookieCapture}
+            onUpdate={(field, val) => {
+              if (field === 'useCookies' || field === 'carryCookies') {
+                onUpdateStep({ carryCookies: val, useCookies: val });
+              } else {
+                onUpdateStep({ [field]: val });
+              }
+            }}
             disabled={disabled}
           />
         )}

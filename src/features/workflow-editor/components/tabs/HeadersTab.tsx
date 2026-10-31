@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useMemo } from 'react';
-import { Plus, Trash2, CheckSquare, Square, Sparkles } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { Plus, Trash2, CheckSquare, Square } from 'lucide-react';
 import { KeyValuePair } from '../../types';
 
 interface HeadersTabProps {
@@ -10,48 +10,67 @@ interface HeadersTabProps {
   disabled?: boolean;
 }
 
+function normalizeToRows(headers: Record<string, string> | KeyValuePair[]): KeyValuePair[] {
+  if (Array.isArray(headers)) {
+    return headers.length > 0 ? headers : [{ key: '', value: '', enabled: true }];
+  }
+  if (headers && typeof headers === 'object') {
+    const keys = Object.keys(headers);
+    if (keys.length === 0) return [{ key: '', value: '', enabled: true }];
+    return keys.map((k) => ({
+      key: k,
+      value: String(headers[k] || ''),
+      enabled: true,
+    }));
+  }
+  return [{ key: '', value: '', enabled: true }];
+}
+
+function rowsToRecord(rows: KeyValuePair[]): Record<string, string> {
+  const record: Record<string, string> = {};
+  for (const r of rows) {
+    if (r.enabled !== false && r.key.trim()) {
+      record[r.key.trim()] = r.value;
+    }
+  }
+  return record;
+}
+
 export function HeadersTab({ headers, onChange, disabled }: HeadersTabProps) {
-  const rows: KeyValuePair[] = useMemo(() => {
-    if (Array.isArray(headers)) {
-      return headers.length > 0 ? headers : [{ key: '', value: '', enabled: true }];
+  const [localRows, setLocalRows] = useState<KeyValuePair[]>(() => normalizeToRows(headers));
+  const isInternalUpdateRef = useRef(false);
+
+  useEffect(() => {
+    if (isInternalUpdateRef.current) {
+      isInternalUpdateRef.current = false;
+      return;
     }
-    if (headers && typeof headers === 'object') {
-      const keys = Object.keys(headers);
-      if (keys.length === 0) return [{ key: '', value: '', enabled: true }];
-      return keys.map((k) => ({
-        key: k,
-        value: String(headers[k] || ''),
-        enabled: true,
-      }));
-    }
-    return [{ key: '', value: '', enabled: true }];
+    setLocalRows(normalizeToRows(headers));
   }, [headers]);
 
   const emitChange = (newRows: KeyValuePair[]) => {
-    const record: Record<string, string> = {};
-    for (const r of newRows) {
-      if (r.enabled !== false && r.key.trim()) {
-        record[r.key.trim()] = r.value;
-      }
-    }
-    onChange(record);
+    setLocalRows(newRows);
+    isInternalUpdateRef.current = true;
+    onChange(rowsToRecord(newRows));
   };
 
   const handleUpdateRow = (index: number, field: 'key' | 'value' | 'enabled', val: any) => {
-    const updated = [...rows];
+    const updated = [...localRows];
     updated[index] = { ...updated[index], [field]: val };
     emitChange(updated);
   };
 
   const handleAddRow = (presetKey?: string, presetValue?: string) => {
-    emitChange([
-      ...rows.filter((r) => r.key.trim() !== '' || r.value.trim() !== ''),
+    const cleanRows = localRows.filter((r) => r.key.trim() !== '' || r.value.trim() !== '');
+    const newRows = [
+      ...cleanRows,
       { key: presetKey || '', value: presetValue || '', enabled: true },
-    ]);
+    ];
+    emitChange(newRows);
   };
 
   const handleDeleteRow = (index: number) => {
-    const updated = rows.filter((_, i) => i !== index);
+    const updated = localRows.filter((_, i) => i !== index);
     emitChange(updated.length ? updated : [{ key: '', value: '', enabled: true }]);
   };
 
@@ -59,10 +78,11 @@ export function HeadersTab({ headers, onChange, disabled }: HeadersTabProps) {
     <div className="flex flex-col space-y-2 font-mono text-xs">
       <div className="flex items-center justify-between text-neutral-400 text-[11px] px-1">
         <div className="flex items-center gap-1.5 flex-wrap">
-          <span>Quick Presets:</span>
+          <span className="text-neutral-500">Quick Presets:</span>
           <button
             type="button"
             onClick={() => handleAddRow('Content-Type', 'application/json')}
+            disabled={disabled}
             className="px-1.5 py-0.5 rounded bg-neutral-900 hover:bg-neutral-800 text-neutral-300 text-[10px] cursor-pointer border-none transition-colors"
           >
             + Content-Type: JSON
@@ -70,6 +90,7 @@ export function HeadersTab({ headers, onChange, disabled }: HeadersTabProps) {
           <button
             type="button"
             onClick={() => handleAddRow('Authorization', 'Bearer {{accessToken}}')}
+            disabled={disabled}
             className="px-1.5 py-0.5 rounded bg-neutral-900 hover:bg-neutral-800 text-[#FF8A5C] text-[10px] cursor-pointer border-none transition-colors"
           >
             + Bearer Token
@@ -77,6 +98,7 @@ export function HeadersTab({ headers, onChange, disabled }: HeadersTabProps) {
           <button
             type="button"
             onClick={() => handleAddRow('Accept', 'application/json')}
+            disabled={disabled}
             className="px-1.5 py-0.5 rounded bg-neutral-900 hover:bg-neutral-800 text-neutral-300 text-[10px] cursor-pointer border-none transition-colors"
           >
             + Accept: JSON
@@ -105,7 +127,7 @@ export function HeadersTab({ headers, onChange, disabled }: HeadersTabProps) {
             </tr>
           </thead>
           <tbody>
-            {rows.map((row, idx) => (
+            {localRows.map((row, idx) => (
               <tr key={idx} className="group hover:bg-neutral-900/40 transition-colors">
                 <td className="py-1.5 px-3 text-center">
                   <button
@@ -138,7 +160,7 @@ export function HeadersTab({ headers, onChange, disabled }: HeadersTabProps) {
                     onChange={(e) => handleUpdateRow(idx, 'value', e.target.value)}
                     disabled={disabled}
                     placeholder="e.g. Bearer {{token}}"
-                    className="w-full bg-transparent text-neutral-200 placeholder-neutral-700 outline-none font-mono text-xs"
+                    className="w-full bg-transparent text-emerald-300 placeholder-neutral-700 outline-none font-mono text-xs"
                   />
                 </td>
                 <td className="py-1.5 px-3 text-center">

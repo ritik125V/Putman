@@ -44,10 +44,9 @@ const editorPagePath = path.join(ROOT, 'src/app/workflows/[id]/page.tsx');
 if (fs.existsSync(editorPagePath)) {
   const content = fs.readFileSync(editorPagePath, 'utf8');
 
-  // Verify Split-pane resizer & dragging handlers exist
-  const hasResizer = content.includes('handleMouseDownResizer') &&
-                     content.includes('responsePanelHeight') &&
-                     content.includes('cursor-row-resize');
+  // Verify Split-pane resizer & dragging handlers exist (modular SplitPaneResizer or inline handleMouseDownResizer)
+  const hasResizer = (content.includes('SplitPaneResizer') || content.includes('handleMouseDownResizer')) &&
+                     content.includes('responsePanelHeight');
 
   if (hasResizer) {
     pass(

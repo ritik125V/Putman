@@ -16,7 +16,8 @@
 6. [Service 5: Session, Cookies & Variables Service](#service-5-session-cookies--variables-service)
 7. [Service 6: Code Parser & Endpoint Discovery Service](#service-6-code-parser--endpoint-discovery-service)
 8. [Service 7: Telemetry, PDF Reporting & JSON Viewer Service](#service-7-telemetry-pdf-reporting--json-viewer-service)
-9. [Service Independence & Interface Matrix](#9-service-independence--interface-matrix)
+9. [Workflow Editor & Interactive Workspace UI Architecture](#8-workflow-editor--interactive-workspace-ui-architecture)
+10. [Service Independence & Interface Matrix](#9-service-independence--interface-matrix)
 
 ---
 
@@ -59,10 +60,20 @@ To guarantee 100% data integrity, eliminate shifting IDs, and prepare for fricti
 2. **API ID (`apiId`)**: Every registered API step inside a workflow receives its own immutable, unique 24-character ObjectId (e.g., `671c4a20f29d3c4e5a001a1c`).
 3. **Key-Value Pair Association**: Every `apiId` has an API configuration and its associated key-value pairs (headers, query parameters, body payload) permanently keyed by `${workflowId}::${apiId}`.
 
-### 📂 File Locations & Boundaries
-- Primary: `src/lib/workflowLocalStorage.ts`
-- Secondary: `src/lib/api.ts` (Storage CRUD bridges)
-- Storage Keys:
+### 📂 Modular Architecture & File Boundaries
+The storage service is partitioned into domain-specific submodules under `src/services/storage/`:
+- **Unified Facade**: `src/lib/workflowLocalStorage.ts` (100% backward-compatible proxy re-exporting from `@/services/storage`)
+- **Core Storage Package**: `src/services/storage/`
+  - `types.ts`: Storage schemas, constants, and container contracts
+  - `objectId.ts`: Deterministic 24-hex MongoDB ObjectId generator (`generateObjectId`) & validator (`isValidObjectId`)
+  - `blueprintSanitizer.ts`: Value-stripping sanitizer for blueprints (`stripValuesFromPayload`, `sanitizeUrlAndQueryParams`, `sanitizeWorkflowConfiguration`)
+  - `carriedStore.ts`: Concrete secret & parameter store (`wakeup_local_api_data_v1`, `syncCarriedDataForWorkflow`, `hydrateWorkflowWithCarriedData`)
+  - `runReports.ts`: Execution history manager (`wakeup_local_runs_*`, `saveLocalRunReport`, `getLocalRunHistory`)
+  - `runtimeVariables.ts`: Live interactive session variables & cookie jar (`wakeup_local_variables_v1`)
+  - `workflowStore.ts`: High-level workflow CRUD operations (`saveLocalWorkflow`, `getLocalWorkflows`, `getLocalWorkflowById`, migrations, import/export)
+  - `index.ts`: Public API export barrier
+- **API Bridge**: `src/lib/api.ts` (Thin CRUD routing bridge)
+- **Storage Keys**:
   - `wakeup_local_workflows_v1`: Sanitized API blueprints (keys preserved, values converted to empty placeholders, immutable `workflowId` and `apiId` preserved).
   - `wakeup_local_api_data_v1`: Concrete carried key-values (headers, query parameters, request body payloads) keyed by `${workflowId}::${apiId}`.
   - `wakeup_local_runs_${id}`: Up to 20 historical execution reports per workflow.
@@ -141,8 +152,9 @@ Executes high-concurrency load and scale tests against single endpoints or workf
 - Benchmark Storage: `putman_scale_benchmarks_v1`
 
 ### 📊 Capabilities & UI Design
-- **Engine**: On the website, executes via multi-threaded Web Workers (`scaleWorker.ts`) emulating realistic browser traffic with 0 external dependencies. On desktop, executes via native Rust raw OS sockets (`tauriBridge.ts`).
-- **Loopback Socket Sharding**: Enabled by default to rotate workers across local interfaces (`127.0.0.1`–`127.0.0.8`) and bypass the browser's 6-socket pool limit automatically.
+- **Engine**: On the website, executes via multi-threaded Web Workers (`scaleWorker.ts`) emulating realistic browser traffic with 0 external dependencies. On desktop, executes via native Rust raw OS sockets (`tauriBridge.ts` / `scale_runner.rs`) with AutoCannon-grade precision.
+- **Environment Distinction & Notice Banner**: On the web version, a prominent notice banner directly below the header informs users that browser tests are subject to sandbox queue limits and thread scheduling, providing a direct CTA to download Putman Desktop for 100% wire-accurate load testing. The header keeps a clean layout without duplicate download buttons, reserving the `Native OS Sockets (AutoCannon Engine)` indicator strictly for desktop execution.
+- **Internal Loopback Socket Rotation**: Silently rotates Web Workers across local interfaces (`127.0.0.1`–`127.0.0.8`) to bypass the browser's 6-socket pool limit automatically without cluttering the UI with misleading sharding badges.
 - **Scrollable Configuration**: Modal dialog features a responsive scrollable container (`max-h-[85vh] overflow-y-auto`).
 - **Metrics Computed**: Latency distribution (Min, Mean, p50, p90, p95, p99, Max), RPS, Error %, Throughput (MB/s).
 - **Historical Comparison**: Baseline pinning (`markAsBaseline`), previous run overlay, Grafana-style visual telemetry graphs.
@@ -163,6 +175,7 @@ Maintains runtime state across execution sessions: active cookie jars, environme
 - Separates transient interactive session cookies from persistent workflow definitions.
 - Provides `interpolateVariables(template, dict)` utility supporting `{{varName}}` bracket expressions.
 - Prevents cross-step cookie leakage when `carryCookies: false` is configured.
+- **Desktop Rust Engine Parity**: On Putman Desktop, `PutmanDesktop/rust_core/src/api_runner.rs` natively intercepts all `Set-Cookie` headers via `response.headers().get_all(reqwest::header::SET_COOKIE)` without overwriting, returns a structured `captured_cookies` dictionary in `NativeStepResult`, and merges carried cookies into outgoing requests with deduplication.
 
 ---
 
@@ -196,6 +209,24 @@ High-performance visual inspection of request and response payloads, syntax toke
 - **Syntax Tokens**: Keys in cyan, strings in emerald, numbers in orange, booleans in purple, variables in amber, structural braces in slate.
 - **Tree Folding**: Collapsible `▼` (expanded) and `▶` (collapsed) controls for nested `{ ... }` and `[ ... ]` blocks by default.
 - **Dark Mode**: High contrast, 0 visible borders, rounded corners (`rounded-xl`).
+
+---
+
+## 8. Workflow Editor & Interactive Workspace UI Architecture
+
+### 📌 Role & Responsibility
+Modular, decoupled Postman/Bruno-grade workspace ergonomics for configuring sequential API requests, testing endpoints, and inspecting live responses.
+
+### 📂 File Locations & Modular Boundaries
+- **Split-Pane Drag Resizer**: `src/components/SplitPaneResizer.tsx`
+  - Encapsulates `requestAnimationFrame` delta throttling, touch & mouse drag listeners, cursor locking (`cursor: row-resize`), and container-bounded clamping (`minHeight=100`, `maxHeight=totalHeight-180`).
+- **Step Request Tabs Suite**: `src/features/workflow-editor/components/tabs/`
+  - `StepRequestTabs.tsx`: Unified tab orchestration with brand accent borders (`#FF6C37`), active tab state, and live badge counters (`queryCount`, `headerCount`, `varCount`, `hasBody`).
+  - `ParamsTab.tsx`: Real-time query parameter grid with non-clobbering local row state, `+ Add Param`, `Clear All`, and bidirectional URL query string binding.
+  - `HeadersTab.tsx`: Header table with quick preset buttons (`+ Bearer Token`, `+ Content-Type: JSON`, `+ Accept: JSON`), individual enable/disable checkboxes, and garbage-free state emission.
+  - `CookiesTab.tsx`: Automatic cookie carryover controls (`carryCookies` / `useCookies`), response capture toggle (`captureCookies`), and interactive predecessor cookie banner (`hasPreviousCookieCapture`).
+  - `BodyPayloadTab.tsx`: Code editor with one-click `Prettify JSON` / beautify validator and `Insert Example JSON` template helper.
+  - `VariablesTab.tsx`: Visual rule builder for extracting JSON response properties via JSONPath into workflow runtime variables (`{{varName}}` ← `jsonPath`).
 
 ---
 
