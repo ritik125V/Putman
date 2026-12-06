@@ -78,13 +78,14 @@ Modern API testing tools have shifted away from developer productivity toward en
 - **Web App**: Non-blocking Web Worker scale engine running isolated threads with live telemetry and response percentile visualization.
 - **Desktop App**: AutoCannon-grade multi-threaded engine achieving **20,000–26,000+ RPS** with sub-2.5ms wire latency on local OS kernel sockets.
 
-### 🎨 5. Six VS Code-Grade Design Themes
-- Instant zero-flash switching between 6 high-contrast themes:
+### 🎨 5. Seven VS Code & Telemetry Design Themes
+- Instant zero-flash switching between 7 high-contrast themes:
   - 🌙 **Putman Dark** (Default)
   - 🧛 **Dracula Official**
   - 🐼 **Panda Syntax**
   - 🌌 **Tokyo Night Storm**
   - 🎨 **Monokai Pro**
+  - 🛰️ **Orion N5** (Aerospace Carbon, Signal Orange & Phosphor Mint)
   - ☀️ **Modern Clean Light**
 - Custom editor and response text color pickers with persistent CSS variables.
 
@@ -93,10 +94,10 @@ Modern API testing tools have shifted away from developer productivity toward en
 - **Carried Execution Secrets** (`wakeup_local_api_data_v1`): Separately preserved runtime cookie jars, authorization secrets, and response cache.
 - Complete offline JSON backup export and instant import with schema validation.
 
-### 📄 7. Executive Audit Reports & Tooling
+### 📄 7. Executive Audit Reports & Import Tooling
 - Single-click PDF audit report generation, dynamically lazy-loaded (`jspdf`) on demand to preserve zero-bundle-bloat.
-- Instant cURL, Fetch, and Python code snippet generators for every step.
-- Built-in AST Route Scanner for Express, FastAPI, Django, Spring Boot, and Next.js repositories.
+- **AI Agent Tiny URL Import** (`/api/import/tiny` + `/i/<id>`): Copy a standardized prompt into your AI assistant; the agent sends the workflow to Putman's Tiny URL endpoint, receives a Brotli-compressed + AES-256-GCM encrypted short link, and imports it in one click.
+- Built-in AST Route Scanner for **Local Files & Folders** and **Public Repositories** (Express, FastAPI, Django, Spring Boot, and Next.js).
 
 ---
 
@@ -265,7 +266,7 @@ WakeUpRunner/
 │   │   └── storage/                          # Local storage blueprints & carried data stores
 │   ├── core/
 │   │   ├── engine/                           # runnerEngine, runnerClient & context binding
-│   │   └── theme/                            # 6 Theme definitions & semantic CSS tokens
+│   │   └── theme/                            # 7 Theme definitions & semantic CSS tokens
 │   └── lib/
 │       ├── workflowLocalStorage.ts           # Schema validation, CRUD & MongoDB ObjectId standard
 │       └── pdfReportGenerator.ts             # Dynamic lazy-loaded PDF generator
@@ -289,9 +290,9 @@ npm test
 
 ### Metrics Evaluated (100% Passing):
 1. **Interactive Drag Resizer**: Validates mouse and touch listeners for dynamic split-pane resizing.
-2. **Feature Integrity**: Asserts 5/5 core editor components (Jar, Drawer, Scanner, AI Spec, Preflight).
+2. **Feature Integrity**: Asserts 5/5 core components (Jar, Drawer, Endpoint Scanner, AI Agent Tiny URL Importer, Preflight).
 3. **Dead Code Elimination**: Asserts zero legacy WebSocket dependencies and zero obsolete database code.
-4. **Theme System**: 100% token coverage across all 6 VS Code-grade themes.
+4. **Theme System**: 100% token coverage across all 7 VS Code & Telemetry themes.
 5. **Bundle Optimization**: Asserts lazy-loading of heavy PDF libraries (`jspdf`).
 6. **Core Engine Correctness**: Asserts context variable interpolation (`{{var}}`) and nested JSONPath traversal.
 

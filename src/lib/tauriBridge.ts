@@ -59,30 +59,28 @@ export function isTauriDesktop(): boolean {
   );
 }
 
+type TauriInvokeFn = <T = unknown>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
+type TauriListenFn = <T = unknown>(
+  event: string,
+  handler: (event: { payload: T }) => void
+) => Promise<() => void>;
+
 /**
- * Lazy loads the Tauri core invoke function to avoid bundling issues in standard web browsers
+ * Resolves the Tauri core invoke function from injected runtime globals (zero web bundle dependency)
  */
-async function getTauriInvoke() {
+async function getTauriInvoke(): Promise<TauriInvokeFn | null> {
   if (!isTauriDesktop()) return null;
-  try {
-    const { invoke } = await import('@tauri-apps/api/core');
-    return invoke;
-  } catch {
-    return null;
-  }
+  const w = window as any;
+  return w.__TAURI__?.core?.invoke || w.__TAURI_INTERNALS__?.invoke || null;
 }
 
 /**
- * Lazy loads Tauri event listener
+ * Resolves Tauri event listener from injected runtime globals
  */
-async function getTauriListen() {
+async function getTauriListen(): Promise<TauriListenFn | null> {
   if (!isTauriDesktop()) return null;
-  try {
-    const { listen } = await import('@tauri-apps/api/event');
-    return listen;
-  } catch {
-    return null;
-  }
+  const w = window as any;
+  return w.__TAURI__?.event?.listen || null;
 }
 
 /**

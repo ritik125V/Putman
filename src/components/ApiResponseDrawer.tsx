@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   CheckCircle2,
   XCircle,
@@ -20,6 +20,7 @@ import {
   Zap,
   ChevronDown,
   ChevronUp,
+  Eye,
 } from 'lucide-react';
 import { JsonColorViewer } from '@/components/JsonColorViewer';
 
@@ -62,6 +63,7 @@ export function ApiResponseDrawer({
   const [showCorsHelp, setShowCorsHelp] = useState<boolean>(false);
   const [activeCorsTab, setActiveCorsTab] = useState<'express' | 'fastapi' | 'flask' | 'spring'>('express');
   const [isOpen, setIsOpen] = useState<boolean>(defaultOpen);
+  const [bodyViewMode, setBodyViewMode] = useState<'preview' | 'raw'>('preview');
 
   // Check if response is an opaque CORS response
   const isOpaqueCors =
@@ -90,6 +92,97 @@ export function ApiResponseDrawer({
   const payloadSizeBytes = formattedBody ? new Blob([formattedBody]).size : 0;
   const lineCount = formattedBody ? formattedBody.split('\n').length : 0;
 
+  // Additive media detection (HTML, Image, SVG, PDF, Audio, Video)
+  const detectedMedia = useMemo<{
+    kind: 'html' | 'image' | 'svg' | 'pdf' | 'audio' | 'video';
+    label: string;
+    src?: string;
+  } | null>(() => {
+    if (!formattedBody) return null;
+
+    let rawContentType = '';
+    if (result.headers) {
+      for (const [k, v] of Object.entries(result.headers)) {
+        if (k.toLowerCase() === 'content-type' && typeof v === 'string') {
+          rawContentType = v.toLowerCase();
+          break;
+        }
+      }
+    }
+    const mimeOnly = rawContentType.split(';')[0].trim();
+    const trimmed = formattedBody.trim();
+
+    if (trimmed.startsWith('data:image/svg+xml')) {
+      return { kind: 'svg', label: 'SVG Image', src: trimmed };
+    }
+    if (trimmed.startsWith('data:image/')) {
+      return { kind: 'image', label: mimeOnly || 'Image', src: trimmed };
+    }
+    if (trimmed.startsWith('data:application/pdf')) {
+      return { kind: 'pdf', label: 'PDF Document', src: trimmed };
+    }
+    if (trimmed.startsWith('data:audio/')) {
+      return { kind: 'audio', label: mimeOnly || 'Audio', src: trimmed };
+    }
+    if (trimmed.startsWith('data:video/')) {
+      return { kind: 'video', label: mimeOnly || 'Video', src: trimmed };
+    }
+
+    if (
+      mimeOnly === 'text/html' ||
+      mimeOnly === 'application/xhtml+xml' ||
+      /^(<!doctype\s+html|<html[\s>])/i.test(trimmed)
+    ) {
+      return { kind: 'html', label: 'HTML Document' };
+    }
+
+    if (
+      mimeOnly === 'image/svg+xml' ||
+      /^(?:<\?xml[^>]*>\s*)?(?:<!doctype\s+svg[^>]*>\s*)?<svg[\s>]/i.test(trimmed)
+    ) {
+      const svgSrc = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(trimmed)}`;
+      return { kind: 'svg', label: 'SVG Image', src: svgSrc };
+    }
+
+    if (mimeOnly.startsWith('image/')) {
+      if ((result.method || 'GET').toUpperCase() === 'GET' && result.url) {
+        return { kind: 'image', label: mimeOnly, src: result.url };
+      }
+    }
+
+    if (mimeOnly === 'application/pdf' && (result.method || 'GET').toUpperCase() === 'GET' && result.url) {
+      return { kind: 'pdf', label: 'PDF Document', src: result.url };
+    }
+    if (mimeOnly.startsWith('audio/') && (result.method || 'GET').toUpperCase() === 'GET' && result.url) {
+      return { kind: 'audio', label: mimeOnly, src: result.url };
+    }
+    if (mimeOnly.startsWith('video/') && (result.method || 'GET').toUpperCase() === 'GET' && result.url) {
+      return { kind: 'video', label: mimeOnly, src: result.url };
+    }
+
+    return null;
+  }, [formattedBody, result.headers, result.method, result.url]);
+
+  const htmlPreviewSrcDoc = useMemo(() => {
+    if (detectedMedia?.kind !== 'html' || !formattedBody) return '';
+    if (/<base\s/i.test(formattedBody)) return formattedBody;
+    try {
+      if (result.url && /^https?:\/\//i.test(result.url)) {
+        const originUrl = new URL(result.url).origin;
+        const baseTag = `<base href="${originUrl}/" />`;
+        if (/<head[^>]*>/i.test(formattedBody)) {
+          return formattedBody.replace(/<head[^>]*>/i, (m) => `${m}${baseTag}`);
+        }
+        return `${baseTag}${formattedBody}`;
+      }
+    } catch {}
+    return formattedBody;
+  }, [detectedMedia?.kind, formattedBody, result.url]);
+
+  useEffect(() => {
+    setBodyViewMode('preview');
+  }, [result.timestamp, result.url, result.stepId]);
+
   const handleCopyBody = () => {
     if (!formattedBody) return;
     navigator.clipboard.writeText(formattedBody);
@@ -99,11 +192,31 @@ export function ApiResponseDrawer({
 
   const handleDownloadBody = () => {
     if (!formattedBody) return;
-    const blob = new Blob([formattedBody], { type: 'application/json' });
+    if (formattedBody.trim().startsWith('data:')) {
+      const mimeMatch = formattedBody.trim().match(/^data:([^;]+);/);
+      const mime = mimeMatch?.[1] || 'application/octet-stream';
+      const ext = mime.split('/')[1]?.split('+')[0] || 'bin';
+      const a = document.createElement('a');
+      a.href = formattedBody.trim();
+      a.download = `response_${result.stepName || 'step'}_${Date.now()}.${ext}`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      return;
+    }
+
+    const mimeType =
+      detectedMedia?.kind === 'html'
+        ? 'text/html'
+        : detectedMedia?.kind === 'svg'
+        ? 'image/svg+xml'
+        : 'application/json';
+    const ext = detectedMedia?.kind === 'html' ? 'html' : detectedMedia?.kind === 'svg' ? 'svg' : 'json';
+    const blob = new Blob([formattedBody], { type: mimeType });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `response_${result.stepName || 'step'}_${Date.now()}.json`;
+    a.download = `response_${result.stepName || 'step'}_${Date.now()}.${ext}`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -350,28 +463,103 @@ export function ApiResponseDrawer({
                 <div className="flex items-center gap-3">
                   <span>Size: <span className="text-white font-bold">{payloadSizeBytes} B</span></span>
                   <span>Lines: <span className="text-white font-bold">{lineCount}</span></span>
+                  {detectedMedia && (
+                    <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 text-[10px] font-bold">
+                      {detectedMedia.label}
+                    </span>
+                  )}
                 </div>
 
-                {lineCount > 5 && (
-                  <input
-                    type="text"
-                    placeholder="Search in response..."
-                    value={searchFilter}
-                    onChange={(e) => setSearchFilter(e.target.value)}
-                    className="search-response-input px-2.5 py-1 bg-[#18181c] text-white rounded-lg text-[11px] border border-neutral-800/80 outline-none focus:outline-none focus:ring-0 w-44 transition-colors"
-                    style={{ outline: 'none', boxShadow: 'none' }}
-                  />
-                )}
+                <div className="flex items-center gap-2">
+                  {detectedMedia && (
+                    <div className="inline-flex items-center bg-[#18181c] p-0.5 rounded-lg border border-neutral-800/80 text-[10px]">
+                      <button
+                        type="button"
+                        onClick={() => setBodyViewMode('preview')}
+                        className={`px-2 py-0.5 rounded-md font-bold flex items-center gap-1 transition-colors cursor-pointer border-none ${
+                          bodyViewMode === 'preview'
+                            ? 'bg-[#FF6C37] text-white'
+                            : 'bg-transparent text-neutral-400 hover:text-white'
+                        }`}
+                      >
+                        <Eye className="w-3 h-3" />
+                        <span>Preview</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setBodyViewMode('raw')}
+                        className={`px-2 py-0.5 rounded-md font-bold flex items-center gap-1 transition-colors cursor-pointer border-none ${
+                          bodyViewMode === 'raw'
+                            ? 'bg-[#FF6C37] text-white'
+                            : 'bg-transparent text-neutral-400 hover:text-white'
+                        }`}
+                      >
+                        <Code className="w-3 h-3" />
+                        <span>Raw</span>
+                      </button>
+                    </div>
+                  )}
+
+                  {(!detectedMedia || bodyViewMode === 'raw') && lineCount > 5 && (
+                    <input
+                      type="text"
+                      placeholder="Search in response..."
+                      value={searchFilter}
+                      onChange={(e) => setSearchFilter(e.target.value)}
+                      className="search-response-input px-2.5 py-1 bg-[#18181c] text-white rounded-lg text-[11px] border border-neutral-800/80 outline-none focus:outline-none focus:ring-0 w-44 transition-colors"
+                      style={{ outline: 'none', boxShadow: 'none' }}
+                    />
+                  )}
+                </div>
               </div>
 
               {formattedBody ? (
-                <JsonColorViewer
-                  content={formattedBody}
-                  searchFilter={searchFilter}
-                  showLineNumbers={true}
-                  maxHeight="100%"
-                  className="flex-1 min-h-0 ring-1 ring-white/10 shadow-inner"
-                />
+                detectedMedia && bodyViewMode === 'preview' ? (
+                  <div className="flex-1 min-h-0 rounded-xl overflow-hidden bg-[#09090b] ring-1 ring-white/10 flex flex-col">
+                    {detectedMedia.kind === 'html' && (
+                      <iframe
+                        sandbox=""
+                        srcDoc={htmlPreviewSrcDoc}
+                        title="HTML Response Preview"
+                        className="w-full h-full flex-1 min-h-[200px] bg-white border-none"
+                      />
+                    )}
+                    {(detectedMedia.kind === 'image' || detectedMedia.kind === 'svg') && detectedMedia.src && (
+                      <div className="w-full h-full flex-1 flex items-center justify-center p-4 overflow-auto bg-[radial-gradient(#27272a_1px,transparent_1px)] [background-size:16px_16px]">
+                        <img
+                          src={detectedMedia.src}
+                          alt="API Response Media"
+                          className="max-w-full max-h-full object-contain rounded shadow-lg"
+                        />
+                      </div>
+                    )}
+                    {detectedMedia.kind === 'pdf' && detectedMedia.src && (
+                      <iframe
+                        src={detectedMedia.src}
+                        title="PDF Response Preview"
+                        className="w-full h-full flex-1 min-h-[240px] border-none bg-neutral-950"
+                      />
+                    )}
+                    {detectedMedia.kind === 'audio' && detectedMedia.src && (
+                      <div className="w-full h-full flex-1 flex items-center justify-center p-6">
+                        <audio controls src={detectedMedia.src} className="w-full max-w-md" />
+                      </div>
+                    )}
+                    {detectedMedia.kind === 'video' && detectedMedia.src && (
+                      <div className="w-full h-full flex-1 flex items-center justify-center p-4 bg-black">
+                        <video controls src={detectedMedia.src} className="max-w-full max-h-full rounded-lg" />
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <JsonColorViewer
+                    content={formattedBody}
+                    searchFilter={searchFilter}
+                    showLineNumbers={true}
+                    maxHeight="100%"
+                    className="flex-1 min-h-0 ring-1 ring-white/10 shadow-inner"
+                  />
+                )
               ) : (
                 <div className="p-8 bg-neutral-900/50 rounded-xl text-center text-neutral-500 text-xs">
                   No response body returned from server.

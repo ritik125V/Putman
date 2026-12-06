@@ -12,7 +12,6 @@ import {
   ChevronRight,
   Layers,
   Cloud,
-  CloudOff,
   Sparkles,
 } from 'lucide-react';
 import {
@@ -422,10 +421,6 @@ export default function WorkflowsPage() {
                   <div className="flex items-center gap-2">
                     <span className="font-mono text-[11px]">
                       {flow.steps?.length || 0} {flow.steps?.length === 1 ? 'step' : 'steps'}
-                    </span>
-
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-[#161619] text-amber-300 rounded text-[10px] font-mono border-none" title="Stored locally on device (LocalStorage)">
-                      <CloudOff className="w-3 h-3 text-amber-400" /> Local
                     </span>
                   </div>
 

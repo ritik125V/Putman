@@ -179,13 +179,18 @@ Maintains runtime state across execution sessions: active cookie jars, environme
 
 ---
 
-## Service 6: Code Parser & Endpoint Discovery Service
+## Service 6: AI Agent Tiny URL Import & Endpoint Discovery Service
 
 ### 📌 Role & Responsibility
-Inspects GitHub repositories or uploaded source code to automatically parse and extract HTTP endpoints, methods, and parameters, converting them into ready-to-test workflow steps.
+Provides exactly three streamlined onboarding mechanisms for Putman workflows:
+1. **AI Agent Tiny URL Import**: AI agents post generated workflow JSON to `/api/import/tiny` (via `POST` JSON body or `GET ?workflow=...` query), which Brotli-compresses and AES-256-GCM encrypts the payload, issuing a short clickable `/i/<id>` Tiny URL that decrypts and previews on click.
+2. **Local Files & Folders Scanner**: Scans uploaded project files/folders in the browser using AST & regex parsers.
+3. **Public Repository Scanner**: Fetches public repository trees via GitHub's unauthenticated REST API and extracts endpoints client-side without requiring GitHub account OAuth or webhooks.
 
 ### 📂 File Locations & Boundaries
-- AST & Regex Parsers: `src/lib/codeParser.ts`
+- Tiny Codec & Endpoint: `src/lib/tinyWorkflowCodec.ts`, `src/app/api/import/tiny/route.ts`, `src/app/i/[id]/page.tsx`
+- AI Agent Prompt & View: `src/lib/aiAgentImport.ts`, `src/components/WorkflowImportView.tsx`, `src/features/workflow-editor/components/AIAgentImportModal.tsx`
+- AST & Regex Parsers: `src/lib/codeParser.ts`, `src/lib/api.ts` (`fetchGithubRepoFiles`, `scanGithubRepoEndpoints`, `importScannedEndpointsToWorkflow`)
 - Supported Frameworks:
   - Express.js (`app.get`, `router.post`)
   - FastAPI / Flask (`@app.get`, `@router.post`)
@@ -208,6 +213,7 @@ High-performance visual inspection of request and response payloads, syntax toke
 ### 🎨 Rendering Specifications
 - **Syntax Tokens**: Keys in cyan, strings in emerald, numbers in orange, booleans in purple, variables in amber, structural braces in slate.
 - **Tree Folding**: Collapsible `▼` (expanded) and `▶` (collapsed) controls for nested `{ ... }` and `[ ... ]` blocks by default.
+- **Additive Media Preview**: Detects HTML (`text/html`, rendered inside a sandboxed `<iframe sandbox="" />`), Images & SVG (`image/*` captured cleanly via `ArrayBuffer` base64 Data URLs in `runnerEngine.ts`), PDF (`application/pdf`), Audio (`audio/*`), and Video (`video/*`), adding a `Preview` / `Raw` toggle without altering standard JSON/text rendering.
 - **Dark Mode**: High contrast, 0 visible borders, rounded corners (`rounded-xl`).
 
 ---

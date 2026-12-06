@@ -166,17 +166,47 @@ export async function executeSingleStep(
     // Parse response body
     let responseText = '';
     try {
-      responseText = await response.text();
-      if (responseText.length > 20000) {
-        stepTelemetry.responseSnippet = responseText.substring(0, 20000) + '\n... (truncated for telemetry display)';
-      } else {
-        stepTelemetry.responseSnippet = responseText;
-      }
+      const contentType = (
+        respHeadersObj['content-type'] ||
+        response.headers.get('content-type') ||
+        ''
+      ).toLowerCase();
+      const mimeOnly = contentType.split(';')[0].trim();
+      const isBinaryMedia =
+        (mimeOnly.startsWith('image/') && !mimeOnly.includes('svg')) ||
+        mimeOnly === 'application/pdf' ||
+        mimeOnly.startsWith('audio/') ||
+        mimeOnly.startsWith('video/');
 
-      try {
-        stepTelemetry.responseBody = JSON.parse(responseText);
-      } catch {
-        stepTelemetry.responseBody = responseText;
+      if (isBinaryMedia) {
+        const buf = await response.arrayBuffer();
+        if (buf.byteLength <= 2.5 * 1024 * 1024) {
+          const bytes = new Uint8Array(buf);
+          let binary = '';
+          for (let i = 0; i < bytes.length; i += 0x8000) {
+            binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+          }
+          const dataUrl = `data:${mimeOnly};base64,${btoa(binary)}`;
+          stepTelemetry.responseBody = dataUrl;
+          stepTelemetry.responseSnippet = dataUrl;
+        } else {
+          const mb = (buf.byteLength / (1024 * 1024)).toFixed(2);
+          stepTelemetry.responseBody = `[Media Payload: ${mimeOnly}, ${mb} MB - too large for inline preview]`;
+          stepTelemetry.responseSnippet = stepTelemetry.responseBody;
+        }
+      } else {
+        responseText = await response.text();
+        if (responseText.length > 20000) {
+          stepTelemetry.responseSnippet = responseText.substring(0, 20000) + '\n... (truncated for telemetry display)';
+        } else {
+          stepTelemetry.responseSnippet = responseText;
+        }
+
+        try {
+          stepTelemetry.responseBody = JSON.parse(responseText);
+        } catch {
+          stepTelemetry.responseBody = responseText;
+        }
       }
     } catch {
       stepTelemetry.responseSnippet = '[Binary / Non-text Response Payload]';

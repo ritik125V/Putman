@@ -28,9 +28,6 @@ import {
   Copy,
   Terminal,
   FileCode,
-  History,
-  GitBranch,
-  GitCommit,
   X,
   ChevronDown,
   ChevronUp,
@@ -39,7 +36,6 @@ import {
   fetchWorkflowById,
   triggerWorkflow,
   executeWorkflowInBrowser,
-  fetchWorkflowRunHistory,
   WorkflowData,
 } from '@/lib/api';
 import {
@@ -54,7 +50,7 @@ import {
   openAiDebugReportInNewTab,
 } from '@/lib/aiDebugExporter';
 import { ApiResponseDrawer } from '@/components/ApiResponseDrawer';
-import { getLocalWorkflowById, getLocalRunHistory } from '@/lib/workflowLocalStorage';
+import { getLocalWorkflowById } from '@/lib/workflowLocalStorage';
 
 // const API_SOCKET_URL = process.env.NEXT_PUBLIC_API_URL?.replace('/api', '') || 'http://localhost:5000';
 
@@ -84,26 +80,6 @@ export default function WorkflowReportPage() {
     }
   };
   const [copiedPrompt, setCopiedPrompt] = useState<boolean>(false);
-  const [isRunHistoryOpen, setIsRunHistoryOpen] = useState<boolean>(false);
-  const [pastRuns, setPastRuns] = useState<any[]>([]);
-  const [loadingPastRuns, setLoadingPastRuns] = useState<boolean>(false);
-
-  const loadPastRuns = () => {
-    try {
-      setLoadingPastRuns(true);
-      const localHistory = getLocalRunHistory(workflowId);
-      setPastRuns(localHistory || []);
-    } catch (err) {
-      console.error('Failed to load local workflow run history:', err);
-    } finally {
-      setLoadingPastRuns(false);
-    }
-  };
-
-  const handleOpenHistory = () => {
-    setIsRunHistoryOpen(true);
-    loadPastRuns();
-  };
 
   // const socketRef = useRef<Socket | null>(null);
   const hasTriggeredRun = useRef<boolean>(false);
@@ -708,115 +684,6 @@ export default function WorkflowReportPage() {
           );
         })()}
 
-        {/* SAVED RUN HISTORY MODAL DRAWER */}
-        <AnimatePresence>
-          {isRunHistoryOpen && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm font-mono">
-              <motion.div
-                initial={{ opacity: 0, scale: 0.95 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.95 }}
-                className="w-full max-w-3xl p-6 bg-neutral-950 rounded-2xl space-y-4 shadow-2xl border border-purple-500/20 max-h-[85vh] overflow-y-auto"
-              >
-                <div className="flex items-center justify-between border-b border-neutral-900 pb-3">
-                  <div className="flex items-center gap-2">
-                    <History className="w-5 h-5 text-purple-400" />
-                    <div>
-                      <h3 className="text-sm font-bold text-white">Execution Run History</h3>
-                      <p className="text-[11px] text-neutral-400">Past executions saved in database (including automated GitHub push triggers)</p>
-                    </div>
-                  </div>
-                  <button
-                    onClick={() => setIsRunHistoryOpen(false)}
-                    className="p-1 hover:bg-neutral-900 rounded text-neutral-400 hover:text-white"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-
-                {loadingPastRuns ? (
-                  <div className="p-12 text-center text-xs text-neutral-400 flex items-center justify-center gap-2">
-                    <RefreshCw className="w-4 h-4 animate-spin text-purple-400" /> Loading execution run history...
-                  </div>
-                ) : pastRuns.length === 0 ? (
-                  <div className="p-12 text-center text-xs text-neutral-500 bg-neutral-900/40 rounded-xl">
-                    No past execution run reports recorded in database yet.
-                  </div>
-                ) : (
-                  <div className="space-y-3">
-                    {pastRuns.map((run) => (
-                      <div
-                        key={run._id}
-                        className="p-4 bg-neutral-900/80 hover:bg-neutral-900 rounded-xl space-y-2 border border-white/5 transition-all text-xs"
-                      >
-                        <div className="flex items-center justify-between flex-wrap gap-2">
-                          <div className="flex items-center gap-2">
-                            {run.summary?.overallStatus === 'success' ? (
-                              <span className="px-2.5 py-0.5 bg-emerald-950 text-emerald-400 text-[10px] font-bold rounded flex items-center gap-1">
-                                <CheckCircle2 className="w-3 h-3 text-emerald-400" /> PASSED
-                              </span>
-                            ) : (
-                              <span className="px-2.5 py-0.5 bg-rose-950 text-rose-400 text-[10px] font-bold rounded flex items-center gap-1">
-                                <XCircle className="w-3 h-3 text-rose-400" /> FAILED
-                              </span>
-                            )}
-
-                            {run.triggerSource === 'github_commit' ? (
-                              <span className="px-2 py-0.5 bg-purple-950 text-purple-300 text-[10px] font-bold rounded flex items-center gap-1">
-                                <GitBranch className="w-3.5 h-3.5 text-purple-400" /> GitHub Webhook
-                              </span>
-                            ) : (
-                              <span className="px-2 py-0.5 bg-neutral-800 text-neutral-300 text-[10px] font-bold rounded">
-                                {run.triggerSource || 'Manual'}
-                              </span>
-                            )}
-                          </div>
-
-                          <div className="flex items-center gap-2 text-neutral-400 text-[11px]">
-                            <span><Zap className="w-3 h-3 text-amber-400 inline" /> {run.summary?.totalTimeMs || 0}ms</span>
-                            <span>{new Date(run.createdAt).toLocaleString()}</span>
-                            <button
-                              onClick={() => {
-                                if (run.stepLogs) {
-                                  setStepLogs(run.stepLogs);
-                                  setSummary({
-                                    workflowName: run.workflowName || workflow.name,
-                                    startedAt: run.summary?.startedAt || run.createdAt,
-                                    finishedAt: run.summary?.finishedAt || run.createdAt,
-                                    totalTimeMs: run.summary?.totalTimeMs || 0,
-                                    totalSteps: run.summary?.totalSteps || run.stepLogs.length,
-                                    successSteps: run.summary?.successSteps || 0,
-                                    failedSteps: run.summary?.failedSteps || 0,
-                                    overallStatus: run.summary?.overallStatus || 'success',
-                                    steps: run.stepLogs,
-                                  });
-                                  setIsRunHistoryOpen(false);
-                                }
-                              }}
-                              className="px-3 py-1 bg-[#FF6C37] hover:bg-[#FF8A5C] text-white font-bold text-[11px] rounded transition-all cursor-pointer shadow-sm"
-                            >
-                              Load Telemetry
-                            </button>
-                          </div>
-                        </div>
-
-                        {run.commitInfo?.commitMsg && (
-                          <div className="text-[11px] text-neutral-300 flex items-center gap-2 pt-1 border-t border-neutral-800/60">
-                            <GitCommit className="w-3.5 h-3.5 text-purple-400 shrink-0" />
-                            <span className="truncate">&quot;{run.commitInfo.commitMsg}&quot;</span>
-                            {run.commitInfo?.author && (
-                              <span className="text-neutral-500 text-[10px]">by {run.commitInfo.author}</span>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </motion.div>
-            </div>
-          )}
-        </AnimatePresence>
       </div>
     </div>
   );

@@ -276,12 +276,33 @@ body {
     background-color: var(--color-surface-hover) !important;
   }
 
-  /* =========================================================================
-     BORDERLESS DESIGN SYSTEM
-     Lighter borders are removed across all panels, cards, headers, tables,
-     and step items while preserving full roundness (rounded-lg, rounded-xl, etc.).
-     Borders are strictly preserved ONLY where functionally needed (API URL, active tabs, etc.).
-     ========================================================================= */
+  /* Theme Text Colors */
+  .text-white:not([class*="bg-[#FF6C37]"]):not([class*="bg-emerald-"]):not([class*="bg-rose-"]):not([class*="bg-red-"]):not([class*="bg-amber-"]):not([class*="bg-blue-"]):not([class*="bg-purple-"]) {
+    color: var(--color-text-primary) !important;
+  }
+
+  /* Solid accent & status buttons maintain crisp contrast across all themes */
+  .bg-\[\#FF6C37\],
+  [class*="bg-emerald-600"],
+  [class*="bg-rose-600"],
+  [class*="bg-red-600"],
+  [class*="bg-blue-600"] {
+    color: #ffffff !important;
+  }
+  .bg-\[\#FF6C37\] *,
+  [class*="bg-emerald-600"] *,
+  [class*="bg-rose-600"] *,
+  [class*="bg-red-600"] * {
+    color: inherit;
+  }
+}
+
+/* =========================================================================
+   BORDERLESS DESIGN SYSTEM (Applies across Putman Dark & VS Code Dark Themes)
+   Removes borders across panels, JSON editors, cards, headers, tables, and
+   step items while preserving functional borders (API URL, active tabs, etc.).
+   ========================================================================= */
+:root:not([data-theme="orion-n5"]):not([data-theme-type="light"]) {
   .border-neutral-700,
   .border-neutral-750,
   .border-neutral-800,
@@ -345,26 +366,6 @@ body {
   [class*="border-dashed"] {
     border-color: rgba(255, 255, 255, 0.14) !important;
   }
-
-  /* Theme Text Colors */
-  .text-white:not([class*="bg-[#FF6C37]"]):not([class*="bg-emerald-"]):not([class*="bg-rose-"]):not([class*="bg-red-"]):not([class*="bg-amber-"]):not([class*="bg-blue-"]):not([class*="bg-purple-"]) {
-    color: var(--color-text-primary) !important;
-  }
-
-  /* Solid accent & status buttons maintain crisp contrast across all themes */
-  [class*="bg-[#FF6C37]"],
-  [class*="bg-emerald-600"],
-  [class*="bg-rose-600"],
-  [class*="bg-red-600"],
-  [class*="bg-blue-600"] {
-    color: #ffffff !important;
-  }
-  [class*="bg-[#FF6C37]"] *,
-  [class*="bg-emerald-600"] *,
-  [class*="bg-rose-600"] *,
-  [class*="bg-red-600"] * {
-    color: inherit;
-  }
 }
 
 /* Specific Dracula Theme Harmonization */
@@ -404,6 +405,197 @@ body {
   }
   ::-webkit-scrollbar-thumb {
     background: #3a373a;
+  }
+}
+
+/* Specific Orion N5 Aerospace Telemetry Theme Harmonization */
+:root[data-theme="orion-n5"] {
+  body,
+  [class*="h-[calc(100vh-42px)]"] {
+    background-color: #141514 !important;
+    background-image:
+      linear-gradient(to right, rgba(203, 226, 209, 0.03) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(203, 226, 209, 0.03) 1px, transparent 1px) !important;
+    background-size: 28px 28px !important;
+  }
+
+  /* Keep JSON code editor foreground strictly transparent with Phosphor Mint caret */
+  textarea.json-editor-textarea {
+    background-color: transparent !important;
+    color: transparent !important;
+    caret-color: #CBE2D1 !important;
+  }
+
+  /* Deep matte code wells & telemetry panels */
+  .bg-\[\#0e0e11\],
+  .bg-\[\#0d0d0f\],
+  .bg-\[\#0d0d10\],
+  .bg-\[\#0c0c0e\],
+  .request-body-container {
+    background-color: #111211 !important;
+  }
+  .bg-\[\#151518\] {
+    background-color: #1B1D1B !important;
+  }
+
+  /* Technical Hairline Telemetry Borders */
+  .glass-panel,
+  .glass-panel-interactive,
+  header,
+  [class*="border-neutral-"],
+  .border-neutral-800,
+  .border-neutral-850,
+  .border-neutral-900,
+  .request-body-container {
+    border-color: rgba(203, 226, 209, 0.14) !important;
+  }
+  header {
+    border-bottom: 1px solid rgba(203, 226, 209, 0.14) !important;
+  }
+  .rounded-xl.bg-\[\#121214\],
+  .rounded-2xl.bg-\[\#121214\],
+  .rounded-lg.bg-\[\#121214\] {
+    border: 1px solid rgba(203, 226, 209, 0.14) !important;
+  }
+
+  /* Phosphor Mint Display Headings */
+  h1,
+  h2,
+  h3 {
+    color: #CBE2D1 !important;
+  }
+
+  .api-url-bar,
+  [data-api-url-bar],
+  .base-url-input,
+  [data-base-url-input] {
+    border: 1px solid rgba(203, 226, 209, 0.22) !important;
+    background-color: #111211 !important;
+  }
+
+  .api-url-bar:focus-within,
+  [data-api-url-bar]:focus-within,
+  .base-url-input:focus,
+  [data-base-url-input]:focus {
+    border-color: #FF6432 !important;
+  }
+
+  /* Crisp Alabaster-Sage Text Hierarchy */
+  .text-neutral-200,
+  .text-neutral-300 {
+    color: #C7D3CA !important;
+  }
+
+  .text-neutral-400 {
+    color: #8EA193 !important;
+  }
+
+  .text-neutral-500 {
+    color: #5A655D !important;
+  }
+
+  /* Solid Nova Dynamics Signal Orange Buttons ONLY (excludes /10, /15, /20 & selection:) */
+  .bg-\[\#FF6C37\] {
+    background-color: #FF6432 !important;
+    color: #131413 !important;
+    font-weight: 700;
+  }
+  .bg-\[\#FF6C37\] * {
+    color: #131413 !important;
+  }
+  [class*="hover:bg-[#FF8A5C]"]:hover {
+    background-color: #FF784D !important;
+  }
+
+  /* Solid Phosphor Mint Primary Action CTA (Test Step Now) */
+  .bg-\[\#2563eb\] {
+    background-color: #CBE2D1 !important;
+    color: #131413 !important;
+    font-weight: 700;
+  }
+  .bg-\[\#2563eb\]:hover {
+    background-color: #DCECE0 !important;
+  }
+  .bg-\[\#2563eb\] * {
+    color: #131413 !important;
+  }
+
+  /* Preserve translucent orange icon badges & Prettify pill */
+  .bg-\[\#FF6C37\]\/10,
+  .bg-\[\#FF6C37\]\/15,
+  .bg-\[\#FF6C37\]\/20 {
+    background-color: rgba(255, 100, 50, 0.14) !important;
+    color: #FF784D !important;
+    border: 1px solid rgba(255, 100, 50, 0.28) !important;
+  }
+  .bg-\[\#FF6C37\]\/10 svg,
+  .bg-\[\#FF6C37\]\/15 svg,
+  .bg-\[\#FF6C37\]\/20 svg {
+    color: #FF6432 !important;
+  }
+
+  /* Scale Test Button -> Phosphor Mint Telemetry Pill */
+  .from-violet-600\/20 {
+    background: rgba(203, 226, 209, 0.1) !important;
+    border: 1px solid rgba(203, 226, 209, 0.26) !important;
+    color: #CBE2D1 !important;
+  }
+  .from-violet-600\/20:hover {
+    background: rgba(203, 226, 209, 0.18) !important;
+    color: #E9EFEA !important;
+  }
+  .from-violet-600\/20 svg {
+    color: #CBE2D1 !important;
+  }
+
+  [class*="text-[#FF6C37]"],
+  [class*="text-[#FF8A5C]"] {
+    color: #FF6432 !important;
+  }
+
+  [class*="border-[#FF6C37]"][class*="border-b-2"] {
+    border-bottom-color: #FF6432 !important;
+  }
+  [class*="border-l-2"][class*="border-l-[#FF6C37]"],
+  [class*="border-l-2"][class*="border-[#FF6C37]"] {
+    border-left-color: #FF6432 !important;
+  }
+
+  *:focus-visible {
+    outline-color: #FF6432 !important;
+  }
+
+  /* Mint & Signal Orange Variable Pills and HTTP Badges */
+  .variable-pill {
+    background: rgba(203, 226, 209, 0.14) !important;
+    color: #CBE2D1 !important;
+  }
+
+  .badge-get {
+    background-color: rgba(203, 226, 209, 0.16) !important;
+    color: #CBE2D1 !important;
+  }
+  .badge-post {
+    background-color: rgba(255, 100, 50, 0.18) !important;
+    color: #FF7B50 !important;
+  }
+  .badge-put {
+    background-color: rgba(132, 210, 197, 0.16) !important;
+    color: #84D2C5 !important;
+  }
+  .badge-delete {
+    background-color: rgba(255, 71, 51, 0.18) !important;
+    color: #FF6E5E !important;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: #141514;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #2B302B;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #3D433D;
   }
 }
 

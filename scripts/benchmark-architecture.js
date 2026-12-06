@@ -61,11 +61,12 @@ if (fs.existsSync(editorPagePath)) {
   }
 
   // Verify rich features present (Code scanner, Live Jar, Preflight, drawer)
+  const tinyEndpointExists = fs.existsSync(path.join(ROOT, 'src/app/api/import/tiny/route.ts'));
   const features = [
     { name: 'Live Cookie & Variable Jar', check: content.includes('liveCookieJar') },
     { name: 'Postman Response Drawer', check: content.includes('ApiResponseDrawer') },
     { name: 'Code & Endpoint Scanner', check: content.includes('handleRunEndpointScanner') || content.includes('scannedEndpoints') },
-    { name: 'AI Spec Importer', check: content.includes('AiSpecImportModal') },
+    { name: 'AI Agent Tiny URL Importer', check: tinyEndpointExists },
     { name: 'Preflight Run Modal', check: content.includes('handleOpenPreflight') || content.includes('isPreflightOpen') },
   ];
 
@@ -124,7 +125,7 @@ console.log(`\n${colors.bold}${colors.cyan}[3/5] Theme System & Token Coverage${
 const themesFilePath = path.join(ROOT, 'src/core/theme/themes.ts');
 if (fs.existsSync(themesFilePath)) {
   const content = fs.readFileSync(themesFilePath, 'utf8');
-  const expectedThemes = ['putman-dark', 'dracula', 'panda', 'tokyo-night', 'monokai-pro', 'clean-light'];
+  const expectedThemes = ['putman-dark', 'dracula', 'panda', 'tokyo-night', 'monokai-pro', 'orion-n5', 'clean-light'];
   let themesFound = 0;
 
   for (const t of expectedThemes) {
@@ -136,7 +137,7 @@ if (fs.existsSync(themesFilePath)) {
   if (themesFound === expectedThemes.length) {
     pass(
       'Theme Catalog Verification',
-      `All 6 VS Code-grade themes registered (${expectedThemes.join(', ')})`
+      `All 7 VS Code & Telemetry themes registered (${expectedThemes.join(', ')})`
     );
   } else {
     allPassed = fail('Theme Catalog Verification', `Found ${themesFound}/${expectedThemes.length} themes`);

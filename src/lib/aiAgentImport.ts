@@ -1,41 +1,38 @@
-import type { WorkflowData, IWorkflowStepData } from './api';
+import type { WorkflowData } from './api';
 import { migrateLocalStorageWorkflows } from './workflowLocalStorage';
 
 /**
- * AI Agent Magic Link & Integration Service for Putman
- * Handles zero-friction importing from local agents (Cursor, Claude Code, Terminal agents, Copilot).
+ * AI Agent Tiny URL Import & Integration Service for Putman
+ * Zero-friction importing from local or cloud AI agents (Cursor, Antigravity, Claude Code, Copilot).
  */
 
-/**
- * Dynamically resolves the current domain origin (no hardcoded hosts)
- */
 export function getCurrentOrigin(): string {
-  if (typeof window !== 'undefined' && window.location?.origin) {
-    return window.location.origin;
+  if (typeof window !== 'undefined' && window.location) {
+    const { hostname, port, origin } = window.location;
+    const isLocalHost =
+      hostname === 'localhost' ||
+      hostname === '127.0.0.1' ||
+      hostname === '0.0.0.0' ||
+      hostname === '::1' ||
+      hostname === '[::1]';
+    if (isLocalHost) {
+      return `http://localhost${port ? `:${port}` : ''}`;
+    }
+    if (origin) {
+      return origin.replace(/\/$/, '');
+    }
+  }
+  if (
+    typeof process !== 'undefined' &&
+    process.env?.VERCEL !== '1' &&
+    process.env?.NODE_ENV !== 'production'
+  ) {
+    return 'http://localhost:3000';
   }
   if (typeof process !== 'undefined' && process.env?.NEXT_PUBLIC_APP_URL) {
     return process.env.NEXT_PUBLIC_APP_URL.replace(/\/$/, '');
   }
-  return '';
-}
-
-/**
- * Base64 URL-safe encoding and decoding helpers
- */
-export function toUrlSafeBase64(str: string): string {
-  if (typeof window !== 'undefined' && typeof window.btoa === 'function') {
-    return window
-      .btoa(unescape(encodeURIComponent(str)))
-      .replace(/\+/g, '-')
-      .replace(/\//g, '_')
-      .replace(/=+$/, '');
-  }
-  // Node / Server environment
-  return Buffer.from(str, 'utf-8')
-    .toString('base64')
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_')
-    .replace(/=+$/, '');
+  return 'https://putman.r8r.in';
 }
 
 export function fromUrlSafeBase64(base64Str: string): string {
@@ -47,185 +44,182 @@ export function fromUrlSafeBase64(base64Str: string): string {
   if (typeof window !== 'undefined' && typeof window.atob === 'function') {
     return decodeURIComponent(escape(window.atob(str)));
   }
-  // Node / Server environment
   return Buffer.from(str, 'base64').toString('utf-8');
 }
 
-/**
- * Encode a workflow or workflow list into a Putman Magic Import URL
- */
-export function encodeWorkflowToMagicLink(
-  payload: any,
-  origin?: string
-): string {
-  const base = (origin || getCurrentOrigin() || '').replace(/\/$/, '');
-  const jsonStr = JSON.stringify(payload);
-  const encoded = toUrlSafeBase64(jsonStr);
-  return `${base}/workflows/import#data=${encoded}`;
+export interface TinyLinkReference {
+  type: 'id' | 'token' | 'legacy-data' | 'invalid';
+  value: string;
 }
 
 /**
- * Decodes and validates inbound payload from URL hash, query parameter, or pasted snippet
+ * Extracts a Tiny URL ID, encrypted token, or legacy hash payload from a link or raw snippet.
  */
-export function decodeWorkflowFromPayload(rawInput: string): {
+export function extractTinyReference(rawInput: string): TinyLinkReference {
+  const trimmed = (rawInput || '').trim();
+  if (!trimmed) return { type: 'invalid', value: '' };
+
+  try {
+    // Handle relative or full URLs cleanly
+    const url = trimmed.startsWith('http://') || trimmed.startsWith('https://')
+      ? new URL(trimmed)
+      : new URL(trimmed.startsWith('/') ? trimmed : `/${trimmed}`, 'https://putman.local');
+
+    const tParam = url.searchParams.get('t') || url.searchParams.get('token');
+    if (tParam) {
+      return { type: 'token', value: tParam };
+    }
+
+    const idParam = url.searchParams.get('id');
+    if (idParam) {
+      return { type: 'id', value: idParam };
+    }
+
+    const pathMatch = url.pathname.match(/^\/i\/([A-Za-z0-9_-]+)\/?$/);
+    if (pathMatch && pathMatch[1] && pathMatch[1] !== 'open' && pathMatch[1] !== 't') {
+      return { type: 'id', value: pathMatch[1] };
+    }
+
+    if (url.hash && url.hash.includes('data=')) {
+      return { type: 'legacy-data', value: url.hash.split('data=')[1].split('&')[0] };
+    }
+
+    const dataParam = url.searchParams.get('data');
+    if (dataParam) {
+      return { type: 'legacy-data', value: dataParam };
+    }
+  } catch {
+    // Fall through to plain ID check
+  }
+
+  if (/^[A-Za-z0-9]{6,16}$/.test(trimmed)) {
+    return { type: 'id', value: trimmed };
+  }
+
+  if (trimmed.includes('#data=')) {
+    return { type: 'legacy-data', value: trimmed.split('#data=')[1].split('&')[0] };
+  }
+
+  return { type: 'invalid', value: '' };
+}
+
+/**
+ * Normalizes a resolved workflow object for UI preview & saving into LocalStorage.
+ */
+export function normalizeResolvedWorkflow(rawWorkflow: any): WorkflowData | null {
+  if (!rawWorkflow || typeof rawWorkflow !== 'object') return null;
+
+  const migrated = migrateLocalStorageWorkflows(rawWorkflow);
+  if (!migrated.workflows || migrated.workflows.length === 0) return null;
+
+  const wf = migrated.workflows[0];
+  return {
+    ...wf,
+    _id: `ai-imported-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+    name: wf.name || 'AI Generated Workflow',
+    isLocalOnly: true,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+/**
+ * Resolves a Tiny URL reference by querying the Putman server decrypt/decompress endpoint (/api/import/tiny).
+ */
+export async function resolveTinyWorkflowFromServer(ref: TinyLinkReference): Promise<{
   success: boolean;
   workflow?: WorkflowData;
-  allWorkflows?: WorkflowData[];
   error?: string;
-} {
-  try {
-    if (!rawInput || typeof rawInput !== 'string') {
-      return { success: false, error: 'Empty or invalid import payload provided.' };
-    }
+}> {
+  if (ref.type === 'invalid' || !ref.value) {
+    return {
+      success: false,
+      error: 'Please provide a valid Putman Tiny URL (e.g. /i/a7Kp29Qx).',
+    };
+  }
 
-    let payloadString = rawInput.trim();
-
-    // 1. If user passed full URL or hash, extract the data token
-    if (payloadString.includes('#data=')) {
-      payloadString = payloadString.split('#data=')[1];
-    } else if (payloadString.includes('?data=')) {
-      const match = payloadString.match(/[?&]data=([^&#]+)/);
-      if (match) payloadString = match[1];
-    } else if (payloadString.startsWith('#')) {
-      payloadString = payloadString.substring(1);
-    }
-
-    // Clean any remaining query/hash fragments
-    if (payloadString.includes('&')) {
-      payloadString = payloadString.split('&')[0];
-    }
-
-    let parsedJson: any = null;
-
-    // 2. Try decoding as Base64 URL-safe
+  if (ref.type === 'legacy-data') {
     try {
-      const decodedStr = fromUrlSafeBase64(payloadString);
-      parsedJson = JSON.parse(decodedStr);
-    } catch {
-      // 3. Fallback: Try decoding standard URI Component
-      try {
-        const decodedUri = decodeURIComponent(payloadString);
-        parsedJson = JSON.parse(decodedUri);
-      } catch {
-        // 4. Fallback: Try direct JSON parse (if user pasted raw JSON)
-        try {
-          parsedJson = JSON.parse(payloadString);
-        } catch (e: any) {
-          return {
-            success: false,
-            error: 'Failed to decode workflow: Payload is neither valid Base64 nor valid JSON.',
-          };
-        }
+      const decodedStr = fromUrlSafeBase64(ref.value);
+      const normalized = normalizeResolvedWorkflow(JSON.parse(decodedStr));
+      if (!normalized) {
+        return { success: false, error: 'Decoded payload did not contain valid workflow steps.' };
       }
+      return { success: true, workflow: normalized };
+    } catch {
+      return { success: false, error: 'Failed to decode legacy workflow payload.' };
     }
+  }
 
-    if (!parsedJson || typeof parsedJson !== 'object') {
-      return { success: false, error: 'Parsed payload is not a valid object.' };
-    }
+  const query =
+    ref.type === 'token'
+      ? `t=${encodeURIComponent(ref.value)}`
+      : `id=${encodeURIComponent(ref.value)}`;
 
-    // 5. Migrate and normalize workflow structure
-    const migrated = migrateLocalStorageWorkflows(parsedJson);
-
-    if (!migrated.workflows || migrated.workflows.length === 0) {
+  try {
+    const res = await fetch(`/api/import/tiny?${query}`, { cache: 'no-store' });
+    const data = await res.json();
+    if (!res.ok || !data?.success || !data?.workflow) {
       return {
         success: false,
-        error: 'No valid workflow steps or definition found in decoded data.',
+        error: data?.error || 'Tiny workflow link not found or invalid.',
       };
     }
 
-    // Ensure IDs are unique to avoid collision with existing local items
-    const normalizedWorkflows = migrated.workflows.map((wf) => ({
-      ...wf,
-      _id: `ai-imported-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
-      name: wf.name || 'AI Generated Workflow',
-      isLocalOnly: true,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    }));
+    const normalized = normalizeResolvedWorkflow(data.workflow);
+    if (!normalized) {
+      return { success: false, error: 'Resolved workflow contained no valid steps.' };
+    }
 
-    return {
-      success: true,
-      workflow: normalizedWorkflows[0],
-      allWorkflows: normalizedWorkflows,
-    };
+    return { success: true, workflow: normalized };
   } catch (err: any) {
     return {
       success: false,
-      error: `Decoding error: ${err.message || 'Unknown error occurred'}`,
+      error: err?.message || 'Failed to contact Putman import server.',
     };
   }
 }
 
 /**
- * Generates the standardized instruction prompt for user's AI Agent
- * Dynamically resolves domain origin from runtime context (no hardcoding).
+ * Generates the standardized AI Agent prompt that creates a Putman workflow
+ * and calls the website's /api/import/tiny endpoint to produce a clickable Tiny URL.
  */
 export function generateAIAgentPrompt(customBaseUrl?: string): string {
-  const currentOrigin =
-    customBaseUrl ||
-    getCurrentOrigin() ||
-    (typeof window !== 'undefined' ? window.location.origin : '');
+  const currentOrigin = customBaseUrl || getCurrentOrigin();
 
-  const importTarget = currentOrigin
-    ? `${currentOrigin.replace(/\/$/, '')}/workflows/import#data=`
-    : '/workflows/import#data=';
+  const cleanOrigin = currentOrigin ? currentOrigin.replace(/\/$/, '') : 'http://localhost:3000';
+  const tinyEndpoint = `${cleanOrigin}/api/import/tiny`;
 
-  return `You are an expert API Testing & Workflow Architect generating an automated test suite for **Putman** (the open-source, local-first API workflow runner).
+  return `You are an expert API Testing & Workflow Architect generating an automated multi-step test workflow for **Putman**.
 
 ### 📘 ABOUT PUTMAN & HOW IT EXECUTES APIs
-Putman runs multi-step HTTP API test journeys sequentially in the user's browser runtime with zero cloud dependencies. To build the most reliable workflow, adhere to how Putman operates:
-
-1. **Sequential Step-by-Step Execution**:
-   - Steps execute in strict sequential order (1 ➔ 2 ➔ 3...).
-   - The output state of preceding steps is immediately available to all subsequent steps.
-
-2. **JSONPath Dynamic Variable Extraction & Chaining**:
-   - Each step can define \`extractVariables: [{ "varName": "tokenName", "jsonPath": "path.to.value" }]\`.
-   - Standard JSONPath notation is supported: e.g. \`token\`, \`data.token\`, \`user.id\`, \`items[0].id\`, \`cart.id\`.
-   - **Runtime Interpolation**: Any extracted variable can be dynamically injected into subsequent steps using double curly braces \`{{varName}}\` anywhere:
-     - In the URL: \`http://localhost:4000/api/users/{{userId}}\`
-     - In Query Parameters: \`?token={{authToken}}\`
-     - In Request Headers: \`Authorization: Bearer {{authToken}}\` or \`X-CSRF-Token: {{csrfToken}}\`
-     - Inside stringified JSON bodies: \`"{ \\"userId\\": \\"{{userId}}\\", \\"cartId\\": \\"{{activeCartId}}\\" }"\`
-
-3. **Automatic Cookie Jar & Session State**:
-   - \`captureCookies: true\`: Putman intercepts all \`Set-Cookie\` response headers (including \`HttpOnly\`, \`SameSite\`, and multiple simultaneous cookies) and stores them in the workflow's local Cookie Jar.
-   - \`carryCookies: true\`: Putman automatically attaches all accumulated session cookies to the outgoing \`Cookie\` header of that step.
-   - *Best Practice*: Enable both flags for session-based auth (e.g. Express session, Django session, banking CSRF tokens).
-
-4. **HTTP Verbs & REST Conventions**:
-   - \`POST\`: Resource creation (assert \`expectedStatusCode: 201\`) or authentication login.
-   - \`PUT\`: Strict full replacement (always provide complete entity payload; Putman asserts strict schema replacements).
-   - \`PATCH\`: Partial merge / updates.
-   - \`DELETE\`: Idempotent removal (assert \`expectedStatusCode: 204\` or \`200\`).
-   - \`GET\`, \`HEAD\`, \`OPTIONS\`: Retrieval and capability checks.
-
-5. **Expected Status Code Assertions**:
-   - \`expectedStatusCode\`: Integer (e.g. \`200\`, \`201\`, \`204\`, or \`400\`/\`422\` for intentional error tests). Putman asserts this and flags mismatches in the telemetry report.
+Putman executes multi-step HTTP API journeys sequentially:
+1. **Sequential Execution**: Steps execute in strict order (1 ➔ 2 ➔ 3...), passing extracted variables and cookies forward.
+2. **JSONPath Variable Extraction**: Each step can define \`extractVariables: [{ "varName": "tokenName", "jsonPath": "path.to.value" }]\` (e.g. \`token\`, \`data.user.id\`, \`items[0].id\`). Use \`{{varName}}\` in downstream URLs, query parameters, headers, or stringified JSON bodies.
+3. **Automatic Cookie Jar**: Set \`"captureCookies": true\` and \`"carryCookies": true\` on auth/session steps so Putman intercepts \`Set-Cookie\` headers and forwards cookies automatically.
+4. **Status Assertions**: Include \`"expectedStatusCode": 200\` (or \`201\`, \`204\`, \`400\`, etc.) on every step.
 
 ---
 
 ### 📋 YOUR TASK AS AN AI AGENT
 
-#### Phase 1: Codebase Inspection
-- Examine the backend routes, controllers, models, and OpenAPI/swagger specifications in this workspace.
+#### Phase 1: Codebase Inspection & Quick Clarification
+- Inspect the backend routes, controllers, schemas, and OpenAPI specs in this workspace.
+- Briefly ask me if anything is unclear:
+  1. Which host & port is running (e.g. \`http://localhost:4000\`, \`http://127.0.0.1:8000\`)?
+  2. Authentication strategy (JWT Bearer, Session Cookies, API Keys)?
+  3. Any specific user journeys to prioritize (e.g. Signup ➔ Login ➔ Create ➔ Verify ➔ Delete)?
 
-#### Phase 2: Clarification Interview
-Before generating the workflow, briefly ask me:
-1. What host & port is my backend server running on (e.g. \`http://localhost:4000\`, \`http://127.0.0.1:8000\`)?
-2. What authentication strategy does the app use (JWT Bearer tokens, Cookie sessions, API Keys, Basic Auth)?
-3. Are there specific critical user journeys or edge cases you want to cover (e.g. Register ➔ Login ➔ Cart ➔ Checkout ➔ Verify)?
-
-#### Phase 3: Construct the Putman Workflow Schema
-Assemble the workflow adhering to this JSON schema:
+#### Phase 2: Construct the Workflow JSON
+Assemble a workflow object matching this exact schema:
 \`\`\`json
 {
-  "name": "E-Commerce Checkout Journey",
-  "description": "Multi-step automated flow validating login, cart initialization, shipping PUT, and checkout",
+  "name": "API End-to-End Journey",
+  "description": "Multi-step flow validating auth, resource lifecycle, and cleanup",
   "steps": [
     {
       "name": "1. User Login",
-      "url": "http://localhost:4000/api/test/journeys/ecommerce/login",
+      "url": "http://localhost:4000/api/auth/login",
       "method": "POST",
       "headers": {
         "Content-Type": "application/json"
@@ -237,36 +231,18 @@ Assemble the workflow adhering to this JSON schema:
       "carryCookies": true,
       "extractVariables": [
         { "varName": "authToken", "jsonPath": "token" },
-        { "varName": "userId", "jsonPath": "userId" }
+        { "varName": "userId", "jsonPath": "user.id" }
       ]
     },
     {
-      "name": "2. Add to Cart",
-      "url": "http://localhost:4000/api/test/journeys/ecommerce/cart",
-      "method": "POST",
+      "name": "2. Fetch User Profile",
+      "url": "http://localhost:4000/api/users/{{userId}}",
+      "method": "GET",
       "headers": {
-        "Content-Type": "application/json",
         "Authorization": "Bearer {{authToken}}"
       },
       "queryParams": {},
-      "bodyPayload": "{\\n  \\"productId\\": \\"prod_keyboard\\",\\n  \\"quantity\\": 2\\n}",
-      "expectedStatusCode": 201,
-      "captureCookies": true,
-      "carryCookies": true,
-      "extractVariables": [
-        { "varName": "cartId", "jsonPath": "cartId" }
-      ]
-    },
-    {
-      "name": "3. Clean PUT Shipping Address",
-      "url": "http://localhost:4000/api/test/journeys/ecommerce/cart/{{cartId}}/shipping",
-      "method": "PUT",
-      "headers": {
-        "Content-Type": "application/json",
-        "Authorization": "Bearer {{authToken}}"
-      },
-      "queryParams": {},
-      "bodyPayload": "{\\n  \\"fullName\\": \\"Alex Rivera\\",\\n  \\"addressLine1\\": \\"100 Innovation Way\\",\\n  \\"city\\": \\"San Francisco\\",\\n  \\"postalCode\\": \\"94105\\",\\n  \\"country\\": \\"USA\\",\\n  \\"shippingMethod\\": \\"express\\"\\n}",
+      "bodyPayload": "",
       "expectedStatusCode": 200,
       "captureCookies": true,
       "carryCookies": true,
@@ -278,20 +254,26 @@ Assemble the workflow adhering to this JSON schema:
 
 ---
 
-### ⚡ CRITICAL DELIVERY REQUIREMENT (Magic 1-Click Link):
-Do NOT ask me to save, download, or manually upload an MD or JSON file.
-Instead:
-1. Minify your generated JSON workflow object.
-2. Base64-URL encode it (\`base64url\` format).
-3. Append it to this exact target URL:
-   \`${importTarget}<YOUR_BASE64_URL_STRING>\`
+### ⚡ CRITICAL DELIVERY REQUIREMENT (Call Putman Tiny URL Endpoint):
+Do **NOT** ask me to save \`.md\` or \`.json\` files, and do **NOT** output giant base64 strings.
+Instead, send your generated workflow JSON to the Putman Tiny URL endpoint on this website:
 
-If you have shell access in this environment, you can run this command to generate it cleanly:
+- **Preferred (\`POST\`)**:
+  \`POST ${tinyEndpoint}\` with header \`Content-Type: application/json\` and the workflow JSON object as body.
+- **Alternative (\`GET\` with workflow in query)**:
+  \`GET ${tinyEndpoint}?workflow=<URL_ENCODED_WORKFLOW_JSON>\`
+
+For example, using \`curl\` in terminal:
 \`\`\`bash
-node -e 'const fs=require("fs"); const b=Buffer.from(JSON.stringify(WORKFLOW_OBJ)).toString("base64url"); console.log("${importTarget}" + b);'
+curl -s -X POST "${tinyEndpoint}" \\
+  -H "Content-Type: application/json" \\
+  -d '<MINIFIED_WORKFLOW_JSON>'
 \`\`\`
 
-Print the clickable markdown link to me:
-**[👉 Click here to Open & Run in Putman](${importTarget}...)**
+The endpoint compresses & encrypts your workflow and returns JSON containing \`"tinyUrl"\`:
+\`{ "success": true, "id": "a7Kp29Qx", "tinyUrl": "${cleanOrigin}/i/a7Kp29Qx" }\`
+
+Give me ONLY that clickable Tiny URL so I can open and import it in one click:
+**[👉 Open & Import Workflow in Putman](<TINY_URL_FROM_RESPONSE>)**
 `;
 }

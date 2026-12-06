@@ -10,7 +10,6 @@ import {
   Save,
   Check,
   Download,
-  Upload,
   ArrowLeft,
   ChevronRight,
   Palette,
@@ -21,7 +20,6 @@ import { useTheme } from '@/core/theme/themeContext';
 import {
   clearEntireLocalStorage,
   exportLocalWorkflowsJSON,
-  importLocalWorkflowsJSON,
   getLocalUsername,
   setLocalUsername,
   getStorageUsageStats,
@@ -47,7 +45,6 @@ export default function ProfilePage() {
     bytesUsed: 0,
   });
 
-  const [importStatus, setImportStatus] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [copiedExport, setCopiedExport] = useState<boolean>(false);
 
   const loadData = () => {
@@ -107,33 +104,6 @@ export default function ProfilePage() {
     setTimeout(() => setCopiedExport(false), 3000);
   };
 
-  const handleImportJSON = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      try {
-        const text = event.target?.result as string;
-        const count = importLocalWorkflowsJSON(text);
-        setImportStatus({
-          type: 'success',
-          text: `Successfully imported ${count} workflow(s) to local storage.`,
-        });
-        loadData();
-        setTimeout(() => setImportStatus(null), 4000);
-      } catch (err: any) {
-        setImportStatus({
-          type: 'error',
-          text: err.message || 'Invalid JSON backup format.',
-        });
-        setTimeout(() => setImportStatus(null), 5000);
-      }
-    };
-    reader.readAsText(file);
-    e.target.value = '';
-  };
-
   return (
     <div
       className="min-h-screen px-4 sm:px-8 py-6 font-sans transition-colors duration-200"
@@ -156,11 +126,8 @@ export default function ProfilePage() {
             </Link>
 
             <div>
-              <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight flex items-center gap-2">
+              <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
                 <span>Developer Profile</span>
-                <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-[#1a1a1e] text-emerald-400 font-bold">
-                  LOCAL ONLY
-                </span>
               </h1>
               <p className="text-xs text-neutral-400 mt-0.5">
                 Manage your browser-saved workflows, decoupled carried data, and telemetry
@@ -341,11 +308,8 @@ export default function ProfilePage() {
                 <HardDrive className="w-3.5 h-3.5" />
               </div>
               <div>
-                <h3 className="text-xs font-bold text-white flex items-center gap-2 font-mono">
+                <h3 className="text-xs font-bold text-white font-mono">
                   <span>Explore Your Data</span>
-                  <span className="px-2 py-0.2 rounded text-[9px] font-mono bg-amber-950/60 text-amber-300 font-bold border border-amber-800/40">
-                    LOCAL STORAGE
-                  </span>
                 </h3>
                 <p className="text-[11px] text-neutral-400">
                   Manage your browser-saved workflows, carried key-values, and cross-device sync
@@ -374,12 +338,6 @@ export default function ProfilePage() {
                 <span>{copiedExport ? 'Downloaded' : 'Backup'}</span>
               </button>
 
-              <label className="px-2.5 py-1 bg-[#1a1a1e] hover:bg-[#242429] text-[11px] font-semibold text-neutral-200 hover:text-white rounded-md transition-colors flex items-center gap-1 cursor-pointer touch-press">
-                <Upload className="w-3 h-3" />
-                <span>Restore</span>
-                <input type="file" accept=".json" onChange={handleImportJSON} className="hidden" />
-              </label>
-
               <button
                 type="button"
                 onClick={handleClearAllData}
@@ -391,18 +349,6 @@ export default function ProfilePage() {
               </button>
             </div>
           </div>
-
-          {importStatus && (
-            <div
-              className={`p-2.5 rounded-lg text-xs font-mono ${
-                importStatus.type === 'success'
-                  ? 'bg-emerald-950/60 text-emerald-300 border border-emerald-900/40'
-                  : 'bg-rose-950/60 text-rose-300 border border-rose-900/40'
-              }`}
-            >
-              {importStatus.text}
-            </div>
-          )}
 
           {/* Interactive "Explore Your Data" Card */}
           <Link

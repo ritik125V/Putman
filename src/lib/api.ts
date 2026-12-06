@@ -14,11 +14,10 @@ import {
   saveLocalWorkflow,
   deleteLocalWorkflow,
   saveLocalRunReport,
-  getLocalRunHistory,
+  generateObjectId,
 } from '@/lib/workflowLocalStorage';
 import { executeStepClient, executeFlowClient } from '@/core/engine/runnerClient';
 
-// Re-export core engine types for backward compatibility across existing components
 export type {
   WorkflowData,
   IWorkflowStepData,
@@ -29,39 +28,6 @@ export type {
   IWorkflowVariableExtract,
   HttpMethod,
 };
-
-export interface IGithubRepoItem {
-  id: number;
-  name: string;
-  full_name: string;
-  owner: string;
-  private?: boolean;
-  default_branch?: string;
-  description?: string;
-  html_url?: string;
-}
-
-export interface IWebhookLogItem {
-  id: string;
-  _id?: string;
-  githubEvent?: string;
-  repo?: string;
-  repoFullName?: string;
-  branch?: string;
-  receivedAt: string;
-  deliveryStatus?: string;
-  status?: string;
-  commitMsg?: string;
-  author?: string;
-  clientIp?: string;
-}
-
-export interface IUserGithubStatus {
-  githubAppConnected: boolean;
-  githubUsername?: string;
-  githubAvatar?: string;
-  connectedReposCount: number;
-}
 
 /**
  * Workflows CRUD Gateway (Local-First Architecture)
@@ -105,17 +71,6 @@ export const triggerWorkflow = async (id: string): Promise<{ message: string; wo
   return { message: 'Workflow triggered', workflowId: id };
 };
 
-export const triggerTestGithubPush = async (
-  id: string
-): Promise<{ message: string; triggeredBy: string; repoName: string; branch: string }> => {
-  return {
-    message: 'Push simulation completed locally',
-    triggeredBy: 'Local Simulator',
-    repoName: 'local-repo',
-    branch: 'main',
-  };
-};
-
 /**
  * Step Execution Gateways
  */
@@ -133,7 +88,6 @@ export async function executeWorkflowInBrowser(
 ): Promise<IWorkflowRunSummary> {
   const summary = await executeFlowClient(workflow.steps, workflow.name, onStepCompleted);
 
-  // Automatically save run report locally
   try {
     saveLocalRunReport(workflow._id, {
       summary,
@@ -158,67 +112,183 @@ export const saveWorkflowRunReport = async (
   saveLocalRunReport(workflowId, data);
 };
 
-export const fetchWorkflowRunHistory = async (workflowId: string, _page?: number): Promise<{ runs: any[] }> => {
-  return { runs: getLocalRunHistory(workflowId) };
+/**
+ * Normalizes a GitHub repository string or full URL into "owner/repo".
+ */
+function normalizePublicRepoName(rawRepo: string): string {
+  const trimmed = (rawRepo || '').trim();
+  const urlMatch = trimmed.match(/github\.com\/([^/\s]+\/[^/\s#?]+)/i);
+  const cleaned = urlMatch ? urlMatch[1] : trimmed;
+  return cleaned.replace(/\.git$/i, '').replace(/^\/+|\/+$/g, '');
+}
+
+const SCANNABLE_CODE_EXTENSIONS = [
+  '.ts',
+  '.tsx',
+  '.js',
+  '.jsx',
+  '.py',
+  '.go',
+  '.java',
+  '.rb',
+  '.json',
+  '.yaml',
+  '.yml',
+];
+
+function isCandidateRouteFile(filePath: string): boolean {
+  const lower = filePath.toLowerCase();
+  if (
+    lower.includes('node_modules/') ||
+    lower.includes('.git/') ||
+    lower.includes('/dist/') ||
+    lower.includes('.next/') ||
+    lower.includes('package-lock.json') ||
+    lower.includes('tsconfig')
+  ) {
+    return false;
+  }
+  return SCANNABLE_CODE_EXTENSIONS.some((ext) => lower.endsWith(ext));
+}
+
+/**
+ * Lists files in a public GitHub repository via GitHub's public REST API (no auth required).
+ */
+export const fetchGithubRepoFiles = async (opts: {
+  repoFullName: string;
+  branch?: string;
+}): Promise<{ files: { path: string; size?: number }[]; count: number }> => {
+  const ownerRepo = normalizePublicRepoName(opts.repoFullName);
+  if (!ownerRepo || !ownerRepo.includes('/')) {
+    throw new Error('Please enter a valid public repository in "owner/repo" format.');
+  }
+
+  const branch = (opts.branch || 'main').trim() || 'main';
+  const apiUrl = `https://api.github.com/repos/${ownerRepo}/git/trees/${encodeURIComponent(branch)}?recursive=1`;
+  const res = await fetch(apiUrl, {
+    headers: { Accept: 'application/vnd.github+json' },
+  });
+
+  if (!res.ok) {
+    if (res.status === 404) {
+      throw new Error(`Public repository "${ownerRepo}" (branch "${branch}") not found.`);
+    }
+    throw new Error(`GitHub API returned HTTP ${res.status}. Ensure the repository is public.`);
+  }
+
+  const data = await res.json();
+  const files = (data.tree || [])
+    .filter((item: any) => item.type === 'blob' && typeof item.path === 'string' && isCandidateRouteFile(item.path))
+    .map((item: any) => ({ path: item.path as string, size: item.size as number | undefined }));
+
+  return { files, count: files.length };
 };
 
 /**
- * Stubbed GitHub & Webhook Helpers (Commented / Cleanly Handled for Local-First Putman)
+ * Scans public GitHub repository source files for HTTP API endpoints using client-side AST/regex extraction.
  */
-export const fetchGithubRepos = async (_params?: any): Promise<{ repos: IGithubRepoItem[] }> => {
-  return { repos: [] };
-};
+export const scanGithubRepoEndpoints = async (data: {
+  repoFullName: string;
+  branch?: string;
+  targetFiles?: string[];
+}): Promise<{ endpoints: IScannedEndpoint[]; total: number; count: number }> => {
+  const ownerRepo = normalizePublicRepoName(data.repoFullName);
+  const branch = (data.branch || 'main').trim() || 'main';
 
-export const fetchGithubBranches = async (_repoOrOpts: any, _token?: string): Promise<{ branches: { name: string }[] }> => {
-  return { branches: [{ name: 'main' }, { name: 'master' }, { name: 'dev' }] };
-};
+  let filesToScan = data.targetFiles;
+  if (!filesToScan || filesToScan.length === 0) {
+    const treeRes = await fetchGithubRepoFiles({ repoFullName: ownerRepo, branch });
+    // Prioritize route, controller, api, server, app, or openapi files when auto-scanning
+    const prioritized = [...treeRes.files].sort((a, b) => {
+      const score = (p: string) =>
+        /(route|controller|api|server|app|endpoint|swagger|openapi)/i.test(p) ? 0 : 1;
+      return score(a.path) - score(b.path);
+    });
+    filesToScan = prioritized.slice(0, 35).map((f) => f.path);
+  }
 
-export const autoCreateGithubWebhook = async (_data: any): Promise<{ message: string }> => {
-  return { message: 'Local mode: webhooks are disabled.' };
-};
+  const { extractEndpointsFromCode } = await import('@/lib/codeParser');
+  const allEndpoints: IScannedEndpoint[] = [];
 
-export const fetchGithubRepoFiles = async (_repoOrOpts: any, _token?: string, _branch?: string): Promise<{ files: any[]; count: number }> => {
-  return { files: [], count: 0 };
-};
+  const batchSize = 8;
+  for (let i = 0; i < filesToScan.length; i += batchSize) {
+    const batch = filesToScan.slice(i, i + batchSize);
+    const results = await Promise.all(
+      batch.map(async (filePath) => {
+        try {
+          const rawUrl = `https://raw.githubusercontent.com/${ownerRepo}/${encodeURIComponent(branch)}/${filePath}`;
+          const res = await fetch(rawUrl);
+          if (!res.ok) return [];
+          const text = await res.text();
+          return extractEndpointsFromCode(text, filePath);
+        } catch {
+          return [];
+        }
+      })
+    );
+    for (const eps of results) {
+      allEndpoints.push(...eps);
+    }
+  }
 
-export const scanGithubRepoEndpoints = async (_data: any): Promise<{ endpoints: IScannedEndpoint[]; total: number; count: number }> => {
-  return { endpoints: [], total: 0, count: 0 };
-};
-
-export const importScannedEndpointsToWorkflow = async (_id: string, _data: any): Promise<{ workflow: WorkflowData; importedCount: number }> => {
-  const wf = await fetchWorkflowById(_id);
-  return { workflow: wf.workflow, importedCount: 0 };
-};
-
-export const fetchWebhookLogs = async (_id?: string): Promise<{ logs: IWebhookLogItem[] }> => {
-  return { logs: [] };
-};
-
-export const fetchGithubAppConfig = async (): Promise<{ appName: string; installUrl: string; enabled: boolean }> => {
-  return { appName: 'PutmanLocal', installUrl: '', enabled: false };
-};
-
-export const bindUserGithubInstallationId = async (_id: string): Promise<{ message: string }> => {
-  return { message: 'Connected' };
-};
-
-export const syncUserGithubStatus = async (): Promise<any> => {
-  return { connected: false };
-};
-
-export const getBackendWebhookUrl = (_id: string): string => {
-  return 'https://localhost/api/webhook-disabled';
-};
-
-export const fetchUserGithubStatus = async (_forceSync?: boolean): Promise<IUserGithubStatus> => {
   return {
-    githubAppConnected: false,
-    connectedReposCount: 0,
+    endpoints: allEndpoints,
+    total: allEndpoints.length,
+    count: allEndpoints.length,
   };
 };
 
-export const disconnectUserGithub = async (): Promise<{ message: string }> => {
-  return { message: 'Disconnected' };
+/**
+ * Converts scanned endpoints into Putman workflow steps and saves locally.
+ */
+export const importScannedEndpointsToWorkflow = async (
+  workflowId: string,
+  data: {
+    endpoints: IScannedEndpoint[];
+    baseUrl?: string;
+    replaceExisting?: boolean;
+  }
+): Promise<{ workflow: WorkflowData; importedCount: number }> => {
+  const existing = getLocalWorkflowById(workflowId);
+  if (!existing) {
+    throw new Error(`Workflow ${workflowId} not found.`);
+  }
+
+  const cleanBase = (data.baseUrl || 'http://localhost:3000').replace(/\/$/, '');
+  const newSteps: IWorkflowStepData[] = (data.endpoints || []).map((ep, idx) => {
+    const pathStr = ep.path.startsWith('/') ? ep.path : `/${ep.path}`;
+    const fullUrl = ep.path.startsWith('http') ? ep.path : `${cleanBase}${pathStr}`;
+    const method = (ep.method || 'GET').toUpperCase();
+    const headers: Record<string, string> = method !== 'GET' ? { 'Content-Type': 'application/json' } : {};
+    return {
+      stepId: `step-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
+      apiId: generateObjectId(),
+      name: `${ep.method} ${ep.path}`,
+      url: fullUrl,
+      method,
+      headers,
+      queryParams: {},
+      bodyPayload: ep.suggestedBody || '',
+      expectedStatusCode: ep.expectedStatus || (method === 'POST' ? 201 : 200),
+      captureCookies: true,
+      carryCookies: true,
+      extractVariables: [],
+    };
+  });
+
+  const mergedSteps = data.replaceExisting
+    ? newSteps
+    : [...(existing.steps || []), ...newSteps];
+
+  const saved = saveLocalWorkflow({
+    ...existing,
+    steps: mergedSteps,
+  });
+
+  return {
+    workflow: saved,
+    importedCount: newSteps.length,
+  };
 };
 
 export const fetchCurrentUser = async (): Promise<UserData | null> => {

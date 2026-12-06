@@ -14,7 +14,6 @@ import {
   Search,
   Check,
   AlertTriangle,
-  Upload,
   Download,
   Eye,
   EyeOff,
@@ -26,11 +25,9 @@ import {
   deleteLocalWorkflow,
   deleteWorkflowStep,
   exportLocalWorkflowsJSON,
-  importLocalWorkflowsJSON,
   getSeparatedApiDataStore,
   deleteSeparatedApiDataKey,
   exportApiDataJSON,
-  importApiDataJSON,
   getAllRawLocalStorageItems,
   deleteRawLocalStorageKey,
   ApiCarriedDataEntry,
@@ -61,14 +58,6 @@ export default function StorageAnalyticsPage() {
 
   // Hidden/Revealed Eye state for Table values
   const [revealedValues, setRevealedValues] = useState<Record<string, boolean>>({});
-
-  // 1. Separate Import Modal for APIs
-  const [isApiImportModalOpen, setIsApiImportModalOpen] = useState<boolean>(false);
-  const [apiImportJson, setApiImportJson] = useState<string>('');
-
-  // 2. Separate Import Modal for Keys
-  const [isKeyImportModalOpen, setIsKeyImportModalOpen] = useState<boolean>(false);
-  const [keyImportJson, setKeyImportJson] = useState<string>('');
 
   const loadAllStorageData = () => {
     setDecoupledWorkflows(getDecoupledWorkflows());
@@ -113,72 +102,18 @@ export default function StorageAnalyticsPage() {
     URL.revokeObjectURL(url);
   };
 
-  // --- 1. APIs: Export & Import Handlers ---
+  // --- 1. APIs: Export Handler ---
   const handleExportApis = () => {
     const jsonStr = exportLocalWorkflowsJSON();
     downloadJsonFile(jsonStr, `putman_api_configurations_${Date.now()}.json`);
     showNotification('success', 'Exported API configurations');
   };
 
-  const handleExecuteApiImport = () => {
-    if (!apiImportJson.trim()) {
-      showNotification('error', 'Please paste valid API JSON data or select a file.');
-      return;
-    }
-    try {
-      const count = importLocalWorkflowsJSON(apiImportJson);
-      showNotification('success', `Imported ${count} API workflow(s)!`);
-      loadAllStorageData();
-      setIsApiImportModalOpen(false);
-      setApiImportJson('');
-    } catch (err: any) {
-      showNotification('error', err.message || 'Failed to import API JSON.');
-    }
-  };
-
-  const handleApiFileInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      setApiImportJson((event.target?.result as string) || '');
-    };
-    reader.readAsText(file);
-    e.target.value = '';
-  };
-
-  // --- 2. Keys: Export & Import Handlers ---
+  // --- 2. Keys: Export Handler ---
   const handleExportKeys = () => {
     const jsonStr = exportApiDataJSON();
     downloadJsonFile(jsonStr, `putman_keys_and_values_${Date.now()}.json`);
     showNotification('success', 'Exported key-value data');
-  };
-
-  const handleExecuteKeyImport = () => {
-    if (!keyImportJson.trim()) {
-      showNotification('error', 'Please paste valid Key-Values JSON or select a file.');
-      return;
-    }
-    try {
-      const res = importApiDataJSON(keyImportJson);
-      showNotification('success', `Imported ${res.importedApiEntries} key-value entries!`);
-      loadAllStorageData();
-      setIsKeyImportModalOpen(false);
-      setKeyImportJson('');
-    } catch (err: any) {
-      showNotification('error', err.message || 'Failed to import Key-Values JSON.');
-    }
-  };
-
-  const handleKeyFileInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      setKeyImportJson((event.target?.result as string) || '');
-    };
-    reader.readAsText(file);
-    e.target.value = '';
   };
 
   // --- Deletion Handlers ---
@@ -650,18 +585,8 @@ export default function StorageAnalyticsPage() {
                 </select>
               </div>
 
-              {/* Dedicated API Export & Import */}
+              {/* Dedicated API Export */}
               <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setIsApiImportModalOpen(true)}
-                  className="px-2.5 py-1 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-[11px] font-semibold rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer"
-                  title="Import API configurations from JSON file"
-                >
-                  <Upload className="w-3.5 h-3.5 text-zinc-400" />
-                  <span>Import APIs</span>
-                </button>
-
                 <button
                   type="button"
                   onClick={handleExportApis}
@@ -770,18 +695,8 @@ export default function StorageAnalyticsPage() {
                 {allKeyValues.length} key-value pair(s) stored
               </span>
 
-              {/* Dedicated Keys Export & Import */}
+              {/* Dedicated Keys Export */}
               <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setIsKeyImportModalOpen(true)}
-                  className="px-2.5 py-1 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-[11px] font-semibold rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer"
-                  title="Import keys and values from JSON file"
-                >
-                  <Upload className="w-3.5 h-3.5 text-zinc-400" />
-                  <span>Import Keys</span>
-                </button>
-
                 <button
                   type="button"
                   onClick={handleExportKeys}
@@ -987,156 +902,6 @@ export default function StorageAnalyticsPage() {
             )}
           </div>
         )}
-
-        {/* ========================================================================= */}
-        {/* SEPARATE MODAL 1: Import APIs (Dedicated for Tab 1)                       */}
-        {/* ========================================================================= */}
-        <AnimatePresence>
-          {isApiImportModalOpen && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm font-mono">
-              <motion.div
-                initial={{ opacity: 0, scale: 0.95 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.95 }}
-                className="w-full max-w-lg bg-zinc-900 rounded-2xl p-4 shadow-2xl space-y-3"
-              >
-                <div className="flex items-center justify-between pb-1">
-                  <h3 className="text-xs font-bold text-white flex items-center gap-1.5">
-                    <Layers className="w-3.5 h-3.5 text-sky-400" />
-                    Import API Configurations
-                  </h3>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsApiImportModalOpen(false);
-                      setApiImportJson('');
-                    }}
-                    className="p-1 text-zinc-400 hover:text-white rounded"
-                  >
-                    ✕
-                  </button>
-                </div>
-
-                <div className="flex items-center justify-between text-[11px] text-zinc-400">
-                  <span>Paste JSON or select file:</span>
-                  <label className="text-sky-400 hover:text-sky-300 cursor-pointer flex items-center gap-1 font-bold">
-                    <FileCode className="w-3 h-3" />
-                    <span>Choose file</span>
-                    <input
-                      type="file"
-                      accept=".json,application/json"
-                      onChange={handleApiFileInputChange}
-                      className="hidden"
-                    />
-                  </label>
-                </div>
-
-                <textarea
-                  rows={7}
-                  value={apiImportJson}
-                  onChange={(e) => setApiImportJson(e.target.value)}
-                  placeholder="Paste API workflow blueprint JSON here..."
-                  className="w-full p-2.5 text-xs bg-zinc-950 rounded-xl text-zinc-100 placeholder-zinc-500 focus:outline-none font-mono"
-                />
-
-                <div className="flex items-center justify-end gap-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsApiImportModalOpen(false);
-                      setApiImportJson('');
-                    }}
-                    className="px-3 py-1 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-bold rounded-lg cursor-pointer"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleExecuteApiImport}
-                    className="px-3.5 py-1 bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold rounded-lg shadow-sm cursor-pointer"
-                  >
-                    Import APIs
-                  </button>
-                </div>
-              </motion.div>
-            </div>
-          )}
-        </AnimatePresence>
-
-        {/* ========================================================================= */}
-        {/* SEPARATE MODAL 2: Import Key Values (Dedicated for Tab 2)                 */}
-        {/* ========================================================================= */}
-        <AnimatePresence>
-          {isKeyImportModalOpen && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm font-mono">
-              <motion.div
-                initial={{ opacity: 0, scale: 0.95 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.95 }}
-                className="w-full max-w-lg bg-zinc-900 rounded-2xl p-4 shadow-2xl space-y-3"
-              >
-                <div className="flex items-center justify-between pb-1">
-                  <h3 className="text-xs font-bold text-white flex items-center gap-1.5">
-                    <Key className="w-3.5 h-3.5 text-amber-400" />
-                    Import Key Values Data
-                  </h3>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsKeyImportModalOpen(false);
-                      setKeyImportJson('');
-                    }}
-                    className="p-1 text-zinc-400 hover:text-white rounded"
-                  >
-                    ✕
-                  </button>
-                </div>
-
-                <div className="flex items-center justify-between text-[11px] text-zinc-400">
-                  <span>Paste JSON or select file:</span>
-                  <label className="text-amber-400 hover:text-amber-300 cursor-pointer flex items-center gap-1 font-bold">
-                    <FileCode className="w-3 h-3" />
-                    <span>Choose file</span>
-                    <input
-                      type="file"
-                      accept=".json,application/json"
-                      onChange={handleKeyFileInputChange}
-                      className="hidden"
-                    />
-                  </label>
-                </div>
-
-                <textarea
-                  rows={7}
-                  value={keyImportJson}
-                  onChange={(e) => setKeyImportJson(e.target.value)}
-                  placeholder="Paste Key Values JSON here..."
-                  className="w-full p-2.5 text-xs bg-zinc-950 rounded-xl text-zinc-100 placeholder-zinc-500 focus:outline-none font-mono"
-                />
-
-                <div className="flex items-center justify-end gap-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsKeyImportModalOpen(false);
-                      setKeyImportJson('');
-                    }}
-                    className="px-3 py-1 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-bold rounded-lg cursor-pointer"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleExecuteKeyImport}
-                    className="px-3.5 py-1 bg-[#FF6C37] hover:bg-[#FF8A5C] text-white text-xs font-bold rounded-lg shadow-sm cursor-pointer"
-                  >
-                    Import Keys
-                  </button>
-                </div>
-              </motion.div>
-            </div>
-          )}
-        </AnimatePresence>
       </div>
     </div>
   );

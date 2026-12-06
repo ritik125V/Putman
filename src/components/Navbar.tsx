@@ -14,8 +14,6 @@ import {
   Code,
   Key,
   Download,
-  GitBranch,
-  History,
   FileText,
   Layers,
   Palette,
@@ -31,6 +29,7 @@ import { UserData } from '@/lib/api';
 import { exportLocalWorkflowsJSON } from '@/lib/workflowLocalStorage';
 import { useWorkflowHeader } from '@/core/workflowHeaderContext';
 import PutmanLogo from '@/components/PutmanLogo';
+import { AIAgentImportModal } from '@/features/workflow-editor/components/AIAgentImportModal';
 
 export function Navbar() {
   const pathname = usePathname();
@@ -38,6 +37,7 @@ export function Navbar() {
   const { headerState } = useWorkflowHeader();
   const [localUser, setLocalUser] = useState<UserData | null>(null);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isAiImportModalOpen, setIsAiImportModalOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
   const isWorkflowEditor = pathname.startsWith('/workflows/') && pathname !== '/workflows' && !pathname.endsWith('/report');
@@ -188,13 +188,16 @@ export function Navbar() {
 
                           <button
                             type="button"
-                            onClick={() => triggerWorkflowEvent('putman:open-ai-spec')}
+                            onClick={() => {
+                              setIsMenuOpen(false);
+                              setIsAiImportModalOpen(true);
+                            }}
                             className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-neutral-900 text-neutral-300 hover:text-white flex items-center gap-2.5 transition-colors cursor-pointer border-none group"
                           >
                             <Sparkles className="w-3.5 h-3.5 text-neutral-400 group-hover:text-[#FF8A5C] shrink-0 transition-colors" />
                             <div>
-                              <div className="text-xs text-white font-bold group-hover:text-[#FF8A5C] transition-colors">Import via AI Agent (.md)</div>
-                              <div className="text-[10px] text-neutral-400 font-normal">Generate steps from markdown spec file</div>
+                              <div className="text-xs text-white font-bold group-hover:text-[#FF8A5C] transition-colors">AI Agent Import</div>
+                              <div className="text-[10px] text-neutral-400 font-normal">Copy prompt &amp; import via Tiny URL</div>
                             </div>
                           </button>
 
@@ -206,7 +209,7 @@ export function Navbar() {
                             <Code className="w-3.5 h-3.5 text-neutral-400 group-hover:text-[#FF8A5C] shrink-0 transition-colors" />
                             <div>
                               <div className="text-xs text-white font-bold group-hover:text-[#FF8A5C] transition-colors">Scan Code Endpoints</div>
-                              <div className="text-[10px] text-neutral-400 font-normal">Extract routes from GitHub or local files</div>
+                              <div className="text-[10px] text-neutral-400 font-normal">Extract routes from local files or public repo</div>
                             </div>
                           </button>
 
@@ -223,35 +226,11 @@ export function Navbar() {
                           </button>
                         </div>
 
-                        {/* Section 2: Integrations & Reports */}
+                        {/* Section 2: Reports & Telemetry */}
                         <div className="space-y-0.5 pt-1 border-none">
                           <div className="px-2 pt-1 pb-0.5 text-[9px] font-bold text-neutral-500 uppercase tracking-wider">
-                            Integrations & Reports
+                            Reports &amp; Telemetry
                           </div>
-
-                          <button
-                            type="button"
-                            onClick={() => triggerWorkflowEvent('putman:open-github')}
-                            className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-neutral-900 text-neutral-300 hover:text-white flex items-center gap-2.5 transition-colors cursor-pointer border-none group"
-                          >
-                            <GitBranch className="w-3.5 h-3.5 text-neutral-400 group-hover:text-[#FF8A5C] shrink-0 transition-colors" />
-                            <div>
-                              <div className="text-xs text-white font-bold group-hover:text-[#FF8A5C] transition-colors">GitHub Integration Center</div>
-                              <div className="text-[10px] text-neutral-400 font-normal">Repo binding, webhooks, push tests</div>
-                            </div>
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => triggerWorkflowEvent('putman:open-history')}
-                            className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-neutral-900 text-neutral-300 hover:text-white flex items-center gap-2.5 transition-colors cursor-pointer border-none group"
-                          >
-                            <History className="w-3.5 h-3.5 text-neutral-400 group-hover:text-[#FF8A5C] shrink-0 transition-colors" />
-                            <div>
-                              <div className="text-xs text-white font-bold group-hover:text-[#FF8A5C] transition-colors">Run Execution History</div>
-                              <div className="text-[10px] text-neutral-400 font-normal">Past execution logs & triggers</div>
-                            </div>
-                          </button>
 
                           <button
                             type="button"
@@ -264,19 +243,7 @@ export function Navbar() {
                             <FileText className="w-3.5 h-3.5 text-neutral-400 group-hover:text-[#FF8A5C] shrink-0 transition-colors" />
                             <div>
                               <div className="text-xs text-white font-bold group-hover:text-[#FF8A5C] transition-colors">Execution Telemetry Report</div>
-                              <div className="text-[10px] text-neutral-400 font-normal">Step timing, latency & breakdown</div>
-                            </div>
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => triggerWorkflowEvent('putman:open-guide')}
-                            className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-neutral-900 text-neutral-300 hover:text-white flex items-center gap-2.5 transition-colors cursor-pointer border-none group"
-                          >
-                            <Sparkles className="w-3.5 h-3.5 text-neutral-400 group-hover:text-[#FF8A5C] shrink-0 transition-colors" />
-                            <div>
-                              <div className="text-xs text-white font-bold group-hover:text-[#FF8A5C] transition-colors">cURL & SDK Guide</div>
-                              <div className="text-[10px] text-neutral-400 font-normal">cURL, Fetch & Python SDK snippets</div>
+                              <div className="text-[10px] text-neutral-400 font-normal">Step timing, latency &amp; breakdown</div>
                             </div>
                           </button>
                         </div>
@@ -300,6 +267,21 @@ export function Navbar() {
                           <div>
                             <div className="text-xs text-white font-bold group-hover:text-[#FF8A5C] transition-colors">All Workflows</div>
                             <div className="text-[10px] text-neutral-400 font-normal">Browse and manage saved API flows</div>
+                          </div>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsMenuOpen(false);
+                            setIsAiImportModalOpen(true);
+                          }}
+                          className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-neutral-900 text-neutral-300 hover:text-white flex items-center gap-2.5 transition-colors cursor-pointer border-none group"
+                        >
+                          <Sparkles className="w-3.5 h-3.5 text-[#FF6C37] group-hover:text-[#FF8A5C] shrink-0 transition-colors" />
+                          <div>
+                            <div className="text-xs text-white font-bold group-hover:text-[#FF8A5C] transition-colors">AI Agent Import</div>
+                            <div className="text-[10px] text-neutral-400 font-normal">Copy prompt &amp; import via Tiny URL</div>
                           </div>
                         </button>
 
@@ -466,6 +448,12 @@ export function Navbar() {
           )}
         </div>
       </div>
+
+      {/* Global AI Agent Tiny URL Import Modal */}
+      <AIAgentImportModal
+        isOpen={isAiImportModalOpen}
+        onClose={() => setIsAiImportModalOpen(false)}
+      />
     </header>
   );
 }

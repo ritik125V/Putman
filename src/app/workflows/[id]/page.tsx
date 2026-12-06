@@ -68,32 +68,17 @@ import {
   fetchWorkflowById,
   updateWorkflow,
   testSingleWorkflowStep,
-  triggerTestGithubPush,
-  fetchGithubRepos,
-  fetchGithubBranches,
-  autoCreateGithubWebhook,
   fetchGithubRepoFiles,
   scanGithubRepoEndpoints,
   importScannedEndpointsToWorkflow,
-  fetchWorkflowRunHistory,
-  fetchWebhookLogs,
-  fetchGithubAppConfig,
-  bindUserGithubInstallationId,
-  syncUserGithubStatus,
-  getBackendWebhookUrl,
-  IWebhookLogItem,
   IScannedEndpoint,
-  IGithubRepoItem,
   WorkflowData,
   IWorkflowStepData,
   IWorkflowVariableExtract,
 } from '@/lib/api';
-// import { openGithubAppInstallPopup } from '@/lib/githubPopup';
-const openGithubAppInstallPopup = (_opts: any) => {};
 import { ApiResponseDrawer } from '@/components/ApiResponseDrawer';
 import { JsonColorViewer } from '@/components/JsonColorViewer';
 import { JsonCodeEditor } from '@/components/JsonCodeEditor';
-import { AiSpecImportModal } from '@/components/AiSpecImportModal';
 import { StepRequestTabs } from '@/features/workflow-editor/components/tabs';
 import { SplitPaneResizer } from '@/components/SplitPaneResizer';
 import {
@@ -341,9 +326,8 @@ export default function WorkflowDetailPage() {
   // Hamburger Dropdown State
   const [isHamburgerMenuOpen, setIsHamburgerMenuOpen] = useState<boolean>(false);
 
-  // Pre-Flight, Guide & Auth Modal state
+  // Pre-Flight & Auth Modal state
   const [isPreflightOpen, setIsPreflightOpen] = useState<boolean>(false);
-  const [isGuideOpen, setIsGuideOpen] = useState<boolean>(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState<boolean>(false);
   const [isOAuthPopupOpen, setIsOAuthPopupOpen] = useState<boolean>(false);
   const [oauthAppId, setOauthAppId] = useState<string>('84920491-google-oauth.apps.googleusercontent.com');
@@ -360,18 +344,6 @@ export default function WorkflowDetailPage() {
   const [responsePanelHeight, setResponsePanelHeight] = useState<number>(280);
   const workspaceRef = useRef<HTMLDivElement>(null);
   const handleMouseDownResizer = undefined;
-
-  // GitHub Webhook Auto-Trigger & Control Center State
-  const [isGithubModalOpen, setIsGithubModalOpen] = useState<boolean>(false);
-  const [githubModalTab, setGithubModalTab] = useState<'config' | 'simulation' | 'scanner' | 'history'>('config');
-  const [githubEnabled, setGithubEnabled] = useState<boolean>(false);
-  const [githubRepo, setGithubRepo] = useState<string>('');
-  const [githubBranch, setGithubBranch] = useState<string>('main');
-  const [githubSecretToken, setGithubSecretToken] = useState<string>('');
-  const [notificationEmail, setNotificationEmail] = useState<string>('');
-  const [isSimulatingPush, setIsSimulatingPush] = useState<boolean>(false);
-  const [pushSimResult, setPushSimResult] = useState<string | null>(null);
-  const [copiedWebhookUrl, setCopiedWebhookUrl] = useState<boolean>(false);
 
   // Instantly persist workflow state to LocalStorage and React state synchronously
   const persistWorkflowState = (updatedWf: WorkflowData) => {
@@ -398,10 +370,6 @@ export default function WorkflowDetailPage() {
     try {
       const merged: WorkflowData = {
         ...workflow,
-        githubEnabled,
-        githubRepo,
-        githubBranch,
-        notificationEmail,
       };
       workflowRef.current = merged;
       saveLocalWorkflow(merged);
@@ -416,7 +384,7 @@ export default function WorkflowDetailPage() {
       console.error('Instant local storage sync error:', err);
       setSyncState('error');
     }
-  }, [workflow, githubEnabled, githubRepo, githubBranch, notificationEmail, loading]);
+  }, [workflow, loading]);
 
   const handleSaveWorkflow = async () => {
     const currentWf = workflowRef.current || workflow;
@@ -429,10 +397,6 @@ export default function WorkflowDetailPage() {
       setSyncState('autosaving');
       const updated = saveLocalWorkflow({
         ...currentWf,
-        githubEnabled,
-        githubRepo,
-        githubBranch,
-        notificationEmail,
       });
       workflowRef.current = updated;
       setWorkflow(updated);
@@ -448,21 +412,9 @@ export default function WorkflowDetailPage() {
     }
   };
 
-  // GitHub Repo Fetcher & Auto-Webhook State
-  const [githubUserOrToken, setGithubUserOrToken] = useState<string>('');
-  const [fetchedRepos, setFetchedRepos] = useState<IGithubRepoItem[]>([]);
-  const [repoSearchQuery, setRepoSearchQuery] = useState<string>('');
-  const [isFetchingRepos, setIsFetchingRepos] = useState<boolean>(false);
-  const [repoFetchError, setRepoFetchError] = useState<string | null>(null);
-  const [availableBranches, setAvailableBranches] = useState<string[]>(['main', 'master', 'dev', 'staging']);
-  const [isLoadingBranches, setIsLoadingBranches] = useState<boolean>(false);
-  const [isCreatingAutoWebhook, setIsCreatingAutoWebhook] = useState<boolean>(false);
-  const [autoWebhookMsg, setAutoWebhookMsg] = useState<string | null>(null);
-
   // Endpoint Scanner Modal State
   const [isScannerModalOpen, setIsScannerModalOpen] = useState<boolean>(false);
   const [scannerRepoFullName, setScannerRepoFullName] = useState<string>('');
-  const [scannerToken, setScannerToken] = useState<string>('');
   const [scannerBranch, setScannerBranch] = useState<string>('main');
   const [scannerScanMode, setScannerScanMode] = useState<'all' | 'select'>('all');
   const [isFetchingFiles, setIsFetchingFiles] = useState<boolean>(false);
@@ -476,69 +428,12 @@ export default function WorkflowDetailPage() {
   const [replaceExistingSteps, setReplaceExistingSteps] = useState<boolean>(false);
   const [isImportingSteps, setIsImportingSteps] = useState<boolean>(false);
   const [scannerStatusMsg, setScannerStatusMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
-  const [scannerSourceTab, setScannerSourceTab] = useState<'github' | 'local'>('github');
-  // AI Spec & Autocomplete Dropdown State
-  const [isAiSpecModalOpen, setIsAiSpecModalOpen] = useState<boolean>(false);
+  const [scannerSourceTab, setScannerSourceTab] = useState<'github' | 'local'>('local');
   const [aiSuggestions, setAiSuggestions] = useState<string[]>([]);
   const [isUrlDropdownOpen, setIsUrlDropdownOpen] = useState<boolean>(false);
   // Bulk Base URL Override State (Frontend Only)
   const [globalBaseUrl, setGlobalBaseUrl] = useState<string>('http://localhost:5000');
   const [isBaseUrlPopoverOpen, setIsBaseUrlPopoverOpen] = useState<boolean>(false);
-
-  // Run History Drawer State
-  const [isRunHistoryOpen, setIsRunHistoryOpen] = useState<boolean>(false);
-  const [pastRuns, setPastRuns] = useState<any[]>([]);
-  const [loadingPastRuns, setLoadingPastRuns] = useState<boolean>(false);
-  const [rawWebhookLogs, setRawWebhookLogs] = useState<IWebhookLogItem[]>([]);
-  const [loadingRawWebhookLogs, setLoadingRawWebhookLogs] = useState<boolean>(false);
-
-  const loadPastRuns = async () => {
-    try {
-      setLoadingPastRuns(true);
-      const res = await fetchWorkflowRunHistory(workflowId, 30);
-      setPastRuns(res.runs || []);
-    } catch (err) {
-      console.error('Failed to load workflow run history:', err);
-    } finally {
-      setLoadingPastRuns(false);
-    }
-  };
-
-  const loadRawWebhookLogs = async () => {
-    try {
-      setLoadingRawWebhookLogs(true);
-      const res = await fetchWebhookLogs();
-      setRawWebhookLogs(res.logs || []);
-    } catch (err) {
-      console.error('Failed to load raw webhook logs:', err);
-    } finally {
-      setLoadingRawWebhookLogs(false);
-    }
-  };
-
-  const [githubAppConfig, setGithubAppConfig] = useState<{ appName: string; installUrl: string; enabled: boolean } | null>(null);
-  const [showAdvancedGithubConfig, setShowAdvancedGithubConfig] = useState<boolean>(false);
-
-  const loadGithubAppConfig = async () => {
-    try {
-      const res = await fetchGithubAppConfig();
-      setGithubAppConfig(res);
-    } catch (err) {
-      console.error('Failed to load GitHub App config:', err);
-    }
-  };
-
-  const handleOpenGithubModal = () => {
-    setIsGithubModalOpen(true);
-    loadPastRuns();
-    loadRawWebhookLogs();
-    loadGithubAppConfig();
-  };
-
-  const handleOpenHistory = () => {
-    setIsRunHistoryOpen(true);
-    loadPastRuns();
-  };
 
   const handleLocalFilesUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
@@ -614,33 +509,6 @@ export default function WorkflowDetailPage() {
     }
   };
 
-  const handleImportAiSpec = (parsed: any) => {
-    if (!workflow || !parsed.steps || parsed.steps.length === 0) return;
-
-    const updatedSteps = [...parsed.steps];
-    setWorkflow({
-      ...workflow,
-      name: parsed.workflowName && parsed.workflowName !== 'AI Generated API Workflow' ? parsed.workflowName : workflow.name,
-      steps: updatedSteps,
-    });
-    setActiveStepIndex(0);
-
-    if (parsed.suggestions && parsed.suggestions.length > 0) {
-      setAiSuggestions(parsed.suggestions);
-    }
-
-    const endpointsFromSpec: IScannedEndpoint[] = parsed.steps.map((s: any) => ({
-      method: s.method,
-      path: s.url.replace(/^https?:\/\/[^\/]+/, '') || s.url,
-      sourceFile: 'AI Spec (wakeup_spec.md)',
-      line: 1,
-      framework: 'AI Spec',
-      suggestedBody: s.bodyPayload,
-      expectedStatus: s.expectedStatusCode || 200,
-    }));
-    setScannedEndpoints((prev) => [...endpointsFromSpec, ...prev]);
-  };
-
   const handleApplyBulkBaseUrl = () => {
     if (!workflow || !globalBaseUrl.trim()) return;
 
@@ -666,17 +534,9 @@ export default function WorkflowDetailPage() {
   };
 
   const handleOpenScanner = () => {
-    const repo = workflow?.githubRepo || scannerRepoFullName || '';
-    const branch = workflow?.githubBranch || scannerBranch || 'main';
-    const tok = workflow?.githubSecretToken || (githubUserOrToken && (githubUserOrToken.startsWith('ghp_') || githubUserOrToken.startsWith('github_pat_')) ? githubUserOrToken : scannerToken);
-
-    setScannerRepoFullName(repo);
-    setScannerBranch(branch);
-    setScannerToken(tok);
     setIsScannerModalOpen(true);
-
-    if (repo) {
-      handleFetchRepoFiles(repo, tok, branch);
+    if (scannerRepoFullName.trim()) {
+      handleFetchRepoFiles(scannerRepoFullName, scannerBranch);
     }
   };
 
@@ -697,13 +557,12 @@ export default function WorkflowDetailPage() {
     }
   };
 
-  const handleFetchRepoFiles = async (overrideRepo?: string, overrideToken?: string, overrideBranch?: string) => {
+  const handleFetchRepoFiles = async (overrideRepo?: string, overrideBranch?: string) => {
     const targetRepo = (overrideRepo !== undefined ? overrideRepo : scannerRepoFullName).trim();
-    const targetToken = (overrideToken !== undefined ? overrideToken : scannerToken).trim();
     const targetBranch = (overrideBranch !== undefined ? overrideBranch : scannerBranch).trim() || 'main';
 
     if (!targetRepo) {
-      setScannerStatusMsg({ type: 'error', text: 'Please enter a GitHub repository name (owner/repo)' });
+      setScannerStatusMsg({ type: 'error', text: 'Please enter a public GitHub repository (owner/repo or URL)' });
       return;
     }
     try {
@@ -711,14 +570,13 @@ export default function WorkflowDetailPage() {
       setScannerStatusMsg(null);
       const res = await fetchGithubRepoFiles({
         repoFullName: targetRepo,
-        token: targetToken || undefined,
         branch: targetBranch,
       });
       setRepoFilesList(res.files || []);
-      setScannerStatusMsg({ type: 'success', text: `Fetched ${res.count} candidate code files from repository.` });
+      setScannerStatusMsg({ type: 'success', text: `Fetched ${res.count} candidate code files from public repository.` });
     } catch (err: any) {
       console.error('Failed to fetch repo files:', err);
-      setScannerStatusMsg({ type: 'error', text: err?.response?.data?.error || err.message || 'Failed to list repo files' });
+      setScannerStatusMsg({ type: 'error', text: err?.message || 'Failed to list public repository files' });
     } finally {
       setIsFetchingFiles(false);
     }
@@ -726,7 +584,7 @@ export default function WorkflowDetailPage() {
 
   const handleRunEndpointScanner = async () => {
     if (!scannerRepoFullName.trim()) {
-      setScannerStatusMsg({ type: 'error', text: 'Please enter a GitHub repository name (owner/repo)' });
+      setScannerStatusMsg({ type: 'error', text: 'Please enter a public GitHub repository (owner/repo or URL)' });
       return;
     }
     try {
@@ -735,7 +593,6 @@ export default function WorkflowDetailPage() {
       const targetFiles = scannerScanMode === 'select' && selectedFilePaths.length > 0 ? selectedFilePaths : undefined;
       const res = await scanGithubRepoEndpoints({
         repoFullName: scannerRepoFullName,
-        token: scannerToken.trim() || undefined,
         targetFiles,
         branch: scannerBranch || 'main',
       });
@@ -748,7 +605,7 @@ export default function WorkflowDetailPage() {
       }
     } catch (err: any) {
       console.error('Failed to scan endpoints:', err);
-      setScannerStatusMsg({ type: 'error', text: err?.response?.data?.error || err.message || 'Failed to scan endpoints' });
+      setScannerStatusMsg({ type: 'error', text: err?.message || 'Failed to scan endpoints' });
     } finally {
       setIsScanningEndpoints(false);
     }
@@ -778,113 +635,6 @@ export default function WorkflowDetailPage() {
       setScannerStatusMsg({ type: 'error', text: err?.response?.data?.error || err.message || 'Failed to import endpoints' });
     } finally {
       setIsImportingSteps(false);
-    }
-  };
-
-  const handleFetchGithubRepos = async (customQuery?: string) => {
-    try {
-      setIsFetchingRepos(true);
-      setRepoFetchError(null);
-      const queryVal = customQuery !== undefined ? customQuery : githubUserOrToken;
-      const cleanVal = queryVal.trim();
-      const isToken =
-        cleanVal.startsWith('ghp_') ||
-        cleanVal.startsWith('github_pat_') ||
-        cleanVal.length > 25;
-
-      const params = cleanVal
-        ? isToken
-          ? { token: cleanVal }
-          : { username: cleanVal }
-        : {};
-
-      const res = await fetchGithubRepos(params);
-      setFetchedRepos(res.repos || []);
-      if ((res.repos || []).length === 0) {
-        setRepoFetchError('No repositories found for this account/token');
-      }
-    } catch (err: unknown) {
-      if (err instanceof Error) {
-        setRepoFetchError(err.message);
-      } else {
-        setRepoFetchError('Failed to fetch repositories from GitHub');
-      }
-    } finally {
-      setIsFetchingRepos(false);
-    }
-  };
-
-  const handleSelectRepoAndFetchBranches = async (repo: IGithubRepoItem) => {
-    setGithubRepo(repo.full_name);
-    const targetBranch = repo.default_branch || 'main';
-    setGithubBranch(targetBranch);
-    setGithubEnabled(true);
-
-    setIsLoadingBranches(true);
-    try {
-      const res = await fetchGithubBranches({ repo: repo.full_name, token: githubUserOrToken.trim() });
-      if (res.branches && res.branches.length > 0) {
-        const branchNames = res.branches.map((b) => b.name);
-        if (!branchNames.includes(targetBranch)) {
-          branchNames.unshift(targetBranch);
-        }
-        setAvailableBranches(branchNames);
-      } else {
-        setAvailableBranches([targetBranch, 'main', 'master', 'dev', 'staging']);
-      }
-    } catch (err) {
-      console.error('Failed to fetch branches:', err);
-      setAvailableBranches([targetBranch, 'main', 'master', 'dev', 'staging']);
-    } finally {
-      setIsLoadingBranches(false);
-    }
-  };
-
-  useEffect(() => {
-    if (isGithubModalOpen) {
-      if (fetchedRepos.length === 0) {
-        handleFetchGithubRepos();
-      }
-      if (githubRepo) {
-        fetchGithubBranches({ repo: githubRepo, token: githubUserOrToken.trim() })
-          .then((res) => {
-            if (res.branches && res.branches.length > 0) {
-              const branchNames = res.branches.map((b) => b.name);
-              const target = githubBranch || 'main';
-              if (!branchNames.includes(target)) {
-                branchNames.unshift(target);
-              }
-              setAvailableBranches(branchNames);
-            }
-          })
-          .catch(() => {});
-      }
-    }
-  }, [isGithubModalOpen]);
-
-  const handleAutoCreateWebhookOnGitHub = async () => {
-    if (!githubRepo || !githubUserOrToken) {
-      setAutoWebhookMsg('❌ Select a repository and enter a GitHub Access Token first');
-      return;
-    }
-    const webhookUrl = getBackendWebhookUrl(githubSecretToken || workflow?.githubSecretToken || '');
-    try {
-      setIsCreatingAutoWebhook(true);
-      setAutoWebhookMsg(null);
-      const res = await autoCreateGithubWebhook({
-        repoFullName: githubRepo,
-        token: githubUserOrToken.trim(),
-        webhookUrl,
-      });
-      setAutoWebhookMsg(`🎉 ${res.message}`);
-    } catch (err: unknown) {
-      if (err instanceof Error) {
-        setAutoWebhookMsg(`❌ ${err.message}`);
-      } else {
-        setAutoWebhookMsg('❌ Failed to auto-create webhook');
-      }
-    } finally {
-      setIsCreatingAutoWebhook(false);
     }
   };
 
@@ -944,11 +694,6 @@ export default function WorkflowDetailPage() {
       const res = await fetchWorkflowById(workflowId);
       workflowRef.current = res.workflow;
       setWorkflow(res.workflow);
-      setGithubEnabled(res.workflow.githubEnabled || false);
-      setGithubRepo(res.workflow.githubRepo || '');
-      setGithubBranch(res.workflow.githubBranch || 'main');
-      setGithubSecretToken(res.workflow.githubSecretToken || '');
-      setNotificationEmail(res.workflow.notificationEmail || '');
       hasLoadedInitialWorkflowRef.current = true;
     } catch (err) {
       console.error('Failed to load workflow:', err);
@@ -960,15 +705,6 @@ export default function WorkflowDetailPage() {
   useEffect(() => {
     if (workflowId) {
       loadWorkflow();
-    }
-    if (typeof window !== 'undefined') {
-      const searchParams = new URLSearchParams(window.location.search);
-      if (searchParams.get('github_app_connected') === 'true') {
-        setIsGithubModalOpen(true);
-        loadPastRuns();
-        loadRawWebhookLogs();
-        loadGithubAppConfig();
-      }
     }
   }, [workflowId]);
 
@@ -1015,50 +751,6 @@ export default function WorkflowDetailPage() {
   */
 
 
-
-  const [githubInstallationIdInput, setGithubInstallationIdInput] = useState<string>('');
-
-  const handleSaveGithubSettings = async () => {
-    if (!workflow) return;
-    try {
-      setSaving(true);
-      const finalInstallationId = (githubInstallationIdInput || workflow.githubInstallationId || '').trim();
-      const res = await updateWorkflow(workflow._id, {
-        githubEnabled,
-        githubRepo,
-        githubBranch,
-        githubInstallationId: finalInstallationId,
-        githubAppConnected: Boolean(finalInstallationId) || workflow.githubAppConnected,
-        notificationEmail,
-      });
-      setWorkflow(res.workflow);
-      setIsGithubModalOpen(false);
-    } catch (err) {
-      console.error('Failed to save GitHub settings:', err);
-    } finally {
-      setSaving(false);
-    }
-  };
-
-
-  const handleSimulateGitPush = async () => {
-    if (!workflow) return;
-    try {
-      setIsSimulatingPush(true);
-      setPushSimResult(null);
-      const res = await triggerTestGithubPush(workflow._id);
-      setPushSimResult(`✅ ${res.message}! ${res.triggeredBy}`);
-      loadWorkflow();
-    } catch (err: unknown) {
-      if (err instanceof Error) {
-        setPushSimResult(`❌ Failed: ${err.message}`);
-      } else {
-        setPushSimResult('❌ Failed to simulate push event');
-      }
-    } finally {
-      setIsSimulatingPush(false);
-    }
-  };
 
   const handleOpenPreflight = () => {
     setIsPreflightOpen(true);
@@ -1400,10 +1092,6 @@ export default function WorkflowDetailPage() {
     const updatedWf: WorkflowData = {
       ...currentWf,
       steps: updatedSteps,
-      githubEnabled,
-      githubRepo,
-      githubBranch,
-      notificationEmail,
     };
 
     persistWorkflowState(updatedWf);
@@ -1481,32 +1169,20 @@ export default function WorkflowDetailPage() {
   // Listen for actions dispatched from the Top Header Hamburger Menu
   useEffect(() => {
     const handleOpenBaseUrl = () => setIsBaseUrlPopoverOpen(true);
-    const handleOpenAiSpec = () => setIsAiSpecModalOpen(true);
     const handleOpenScannerEvent = () => handleOpenScanner();
     const handleOpenAuthPresets = () => setIsAuthModalOpen(true);
     const handleExportJsonEvent = () => handleExportWorkflowJSON();
-    const handleOpenGithubEvent = () => handleOpenGithubModal();
-    const handleOpenHistoryEvent = () => handleOpenHistory();
-    const handleOpenGuideEvent = () => setIsGuideOpen(true);
 
     window.addEventListener('putman:open-base-url', handleOpenBaseUrl);
-    window.addEventListener('putman:open-ai-spec', handleOpenAiSpec);
     window.addEventListener('putman:open-scanner', handleOpenScannerEvent);
     window.addEventListener('putman:open-auth-presets', handleOpenAuthPresets);
     window.addEventListener('putman:export-json', handleExportJsonEvent);
-    window.addEventListener('putman:open-github', handleOpenGithubEvent);
-    window.addEventListener('putman:open-history', handleOpenHistoryEvent);
-    window.addEventListener('putman:open-guide', handleOpenGuideEvent);
 
     return () => {
       window.removeEventListener('putman:open-base-url', handleOpenBaseUrl);
-      window.removeEventListener('putman:open-ai-spec', handleOpenAiSpec);
       window.removeEventListener('putman:open-scanner', handleOpenScannerEvent);
       window.removeEventListener('putman:open-auth-presets', handleOpenAuthPresets);
       window.removeEventListener('putman:export-json', handleExportJsonEvent);
-      window.removeEventListener('putman:open-github', handleOpenGithubEvent);
-      window.removeEventListener('putman:open-history', handleOpenHistoryEvent);
-      window.removeEventListener('putman:open-guide', handleOpenGuideEvent);
     };
   }, [workflow, scannerRepoFullName, scannerBranch]);
 
@@ -2123,87 +1799,6 @@ export default function WorkflowDetailPage() {
         )}
       </AnimatePresence>
 
-      {/* Integration & OAuth Custom Endpoint Guide Modal */}
-      <AnimatePresence>
-        {isGuideOpen && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-black/80 backdrop-blur-md z-50 flex items-center justify-center p-4 font-mono text-xs"
-          >
-            <motion.div
-              initial={{ scale: 0.95, y: 15 }}
-              animate={{ scale: 1, y: 0 }}
-              exit={{ scale: 0.95, y: 15 }}
-              className="bg-neutral-950 p-6 rounded-xl max-w-xl w-full space-y-4 border border-white/10 shadow-2xl"
-            >
-              <div className="flex items-center justify-between border-b border-neutral-900 pb-3">
-                <h3 className="text-base font-bold text-white flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-[#FF6C37]" /> OAuth & Custom Service Integration Guide
-                </h3>
-                <button onClick={() => setIsGuideOpen(false)} className="text-neutral-400 hover:text-white">
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
-              <div className="space-y-3 max-h-[400px] overflow-y-auto pr-1 text-neutral-300 leading-relaxed">
-                <p className="text-xs text-neutral-400">
-                  How to test custom Google / GitHub OAuth endpoints like <code className="text-[#FF8A5C] font-bold">https://x.com/api/login-google</code> in the Flow Runner:
-                </p>
-
-                <div className="p-3 bg-neutral-900/90 rounded-lg space-y-2 border border-white/5">
-                  <div className="font-bold text-white flex items-center gap-2">
-                    <span className="w-5 h-5 rounded-full bg-[#FF6C37] text-white flex items-center justify-center text-[10px]">1</span>
-                    Configure OAuth API Request Step
-                  </div>
-                  <ul className="list-disc list-inside text-[11px] text-neutral-400 space-y-1 pl-2">
-                    <li>Method: <strong className="text-amber-400">POST</strong></li>
-                    <li>URL: <code className="text-emerald-400">https://x.com/api/login-google</code></li>
-                    <li>Headers: <code className="text-neutral-200">Content-Type: application/json</code></li>
-                    <li>Body Payload: Pass test ID token or email: <code className="text-[#FF8A5C]">&#123;&quot;idToken&quot;: &quot;test_token&quot;&#125;</code></li>
-                  </ul>
-                </div>
-
-                <div className="p-3 bg-neutral-900/90 rounded-lg space-y-2 border border-white/5">
-                  <div className="font-bold text-white flex items-center gap-2">
-                    <span className="w-5 h-5 rounded-full bg-[#FF6C37] text-white flex items-center justify-center text-[10px]">2</span>
-                    Extract Context Variables into Token
-                  </div>
-                  <ul className="list-disc list-inside text-[11px] text-neutral-400 space-y-1 pl-2">
-                    <li>Go to <strong className="text-[#FF8A5C]">Extract Variables</strong> tab on Step 1.</li>
-                    <li>Variable Name: <code className="text-[#FF8A5C]">userJwt</code></li>
-                    <li>JSON Path: <code className="text-emerald-400">token</code> (or <code className="text-emerald-400">data.accessToken</code>)</li>
-                  </ul>
-                </div>
-
-                <div className="p-3 bg-neutral-900/90 rounded-lg space-y-2 border border-white/5">
-                  <div className="font-bold text-white flex items-center gap-2">
-                    <span className="w-5 h-5 rounded-full bg-[#FF6C37] text-white flex items-center justify-center text-[10px]">3</span>
-                    Chain Token in Subsequent API Requests
-                  </div>
-                  <ul className="list-disc list-inside text-[11px] text-neutral-400 space-y-1 pl-2">
-                    <li>Add Step 2 (e.g. <code className="text-emerald-400">https://x.com/api/user/profile</code>).</li>
-                    <li>Headers: Add <code className="text-[#FF8A5C]">Authorization: Bearer {"{{userJwt}}"}</code>.</li>
-                    <li>All subsequent requests will run authenticated as your OAuth user!</li>
-                  </ul>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-end pt-3 border-t border-neutral-900">
-                <button
-                  type="button"
-                  onClick={() => setIsGuideOpen(false)}
-                  className="px-5 py-2 bg-[#FF6C37] hover:bg-[#FF8A5C] text-white text-xs rounded-lg font-bold shadow-md cursor-pointer"
-                >
-                  Got It! Close Guide
-                </button>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
       {/* Predefined Auth Step Helpers Modal */}
       <AnimatePresence>
         {isAuthModalOpen && (
@@ -2651,908 +2246,6 @@ export default function WorkflowDetailPage() {
           </motion.div>
         )}
 
-        {/* GitHub A-to-Z Integration Control Center Modal */}
-        {isGithubModalOpen && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-black/85 backdrop-blur-md z-50 flex items-center justify-center p-4 font-mono text-xs"
-          >
-            <motion.div
-              initial={{ scale: 0.95, y: 15 }}
-              animate={{ scale: 1, y: 0 }}
-              exit={{ scale: 0.95, y: 15 }}
-              className="bg-neutral-950 p-6 rounded-2xl max-w-4xl w-full space-y-5 border-none shadow-2xl relative overflow-hidden max-h-[90vh] flex flex-col"
-            >
-              {/* Modal Header */}
-              <div className="flex items-center justify-between pb-3 border-b border-neutral-900 shrink-0">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-emerald-950 text-emerald-400 flex items-center justify-center font-bold shadow-lg">
-                    <GitBranch className="w-5 h-5 text-emerald-400" />
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <h3 className="text-base font-bold text-white tracking-wide">
-                        GitHub Integration Center (A-to-Z)
-                      </h3>
-                      {githubEnabled ? (
-                        <span className="px-2 py-0.5 bg-emerald-500/20 text-emerald-400 text-[10px] rounded font-bold font-mono border border-emerald-500/30 flex items-center gap-1">
-                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                          ACTIVE & CONNECTED
-                        </span>
-                      ) : (
-                        <span className="px-2 py-0.5 bg-neutral-900 text-neutral-400 text-[10px] rounded font-bold font-mono border border-neutral-800">
-                          DISCONNECTED
-                        </span>
-                      )}
-                    </div>
-                    <span className="text-xs text-neutral-400 block pt-0.5">
-                      Repo binding, automated webhooks, push test simulations, endpoint scanner & commit audit logs
-                    </span>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setIsGithubModalOpen(false)}
-                  className="text-neutral-400 hover:text-white border-none bg-transparent cursor-pointer p-1 transition-colors"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-
-              {/* Sub-Tab Navigation Header */}
-              <div className="flex items-center gap-2 border-b border-neutral-900 pb-2.5 overflow-x-auto shrink-0 select-none font-mono">
-                <button
-                  type="button"
-                  onClick={() => setGithubModalTab('config')}
-                  className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer border-none flex items-center gap-1.5 ${
-                    githubModalTab === 'config'
-                      ? 'bg-neutral-800 text-white shadow'
-                      : 'bg-transparent text-neutral-400 hover:text-white'
-                  }`}
-                >
-                  <Settings className="w-3.5 h-3.5 text-purple-400" />
-                  <span>Configuration</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setGithubModalTab('simulation')}
-                  className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer border-none flex items-center gap-1.5 ${
-                    githubModalTab === 'simulation'
-                      ? 'bg-neutral-800 text-white shadow'
-                      : 'bg-transparent text-neutral-400 hover:text-white'
-                  }`}
-                >
-                  <Zap className="w-3.5 h-3.5 text-amber-400" />
-                  <span>Git Simulation</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setGithubModalTab('scanner')}
-                  className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer border-none flex items-center gap-1.5 ${
-                    githubModalTab === 'scanner'
-                      ? 'bg-neutral-800 text-white shadow'
-                      : 'bg-transparent text-neutral-400 hover:text-white'
-                  }`}
-                >
-                  <Sparkles className="w-3.5 h-3.5 text-[#FF6C37]" />
-                  <span>Code Scanner</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setGithubModalTab('history');
-                    loadPastRuns();
-                  }}
-                  className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer border-none flex items-center gap-1.5 ${
-                    githubModalTab === 'history'
-                      ? 'bg-neutral-800 text-white shadow'
-                      : 'bg-transparent text-neutral-400 hover:text-white'
-                  }`}
-                >
-                  <History className="w-3.5 h-3.5 text-cyan-400" />
-                  <span>Delivery Logs</span>
-                </button>
-              </div>
-
-              {/* Modal Body Content (Scrollable) */}
-              <div className="flex-1 overflow-y-auto space-y-4 pr-1">
-                {/* TAB 1: Repo & Webhook Config */}
-                {githubModalTab === 'config' && (
-                  <div className="space-y-4">
-                    {/* Enable Switch Toggle Banner */}
-                    <div className="p-4 bg-neutral-900 rounded-xl flex items-center justify-between border-none select-none">
-                      <div className="space-y-0.5">
-                        <span className="text-xs font-bold text-white block flex items-center gap-1.5">
-                          <Zap className="w-3.5 h-3.5 text-emerald-400" /> Enable GitHub Push Trigger
-                        </span>
-                        <span className="text-[11px] text-neutral-400 block">
-                          Automatically run this flow whenever code is pushed to your connected repository branch
-                        </span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setGithubEnabled(!githubEnabled)}
-                        className={`w-11 h-6 rounded-full p-0.5 transition-colors border-none cursor-pointer ${
-                          githubEnabled ? 'bg-emerald-600' : 'bg-neutral-800'
-                        }`}
-                      >
-                        <div
-                          className={`w-5 h-5 rounded-full bg-white transition-transform ${
-                            githubEnabled ? 'translate-x-5' : 'translate-x-0'
-                          }`}
-                        />
-                      </button>
-                    </div>
-
-                    {/* Webhook Active & Verified Detection Badge */}
-                    {(() => {
-                      const activeRepo = githubRepo || workflow?.githubRepo;
-                      const activeBranch = githubBranch || workflow?.githubBranch || 'main';
-                      const matchingWebhookLog = rawWebhookLogs.find(
-                        (l) =>
-                          (l.repoFullName && l.repoFullName.toLowerCase() === (activeRepo || '').toLowerCase()) ||
-                          l.status === 'SUCCESS' ||
-                          l.status === 'PING'
-                      );
-                      const isWebhookVerified = Boolean(matchingWebhookLog || (workflow?.githubEnabled && activeRepo));
-
-                      if (!isWebhookVerified) return null;
-
-                      return (
-                        <div className="p-4 bg-emerald-950/30 rounded-xl space-y-2 border-none">
-                          <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-2.5">
-                              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                              <div>
-                                <span className="text-xs font-bold text-white block flex items-center gap-1.5">
-                                  Webhook Active & Verified
-                                </span>
-                                <span className="text-[11px] text-neutral-300 block font-mono">
-                                  {activeRepo} (Branch: <span className="text-emerald-400">{activeBranch}</span>)
-                                </span>
-                              </div>
-                            </div>
-                            <span className="px-2.5 py-1 bg-emerald-900/60 text-emerald-300 text-[10px] font-mono font-bold rounded">
-                              READY FOR COMMITS
-                            </span>
-                          </div>
-                          {matchingWebhookLog && (
-                            <div className="pt-2 border-t border-emerald-900/30 text-[11px] text-neutral-300 flex items-center justify-between font-mono">
-                              <span>
-                                Last Event: <strong className="text-white">{matchingWebhookLog.githubEvent || 'push'}</strong> on branch <strong className="text-emerald-400">{matchingWebhookLog.branch}</strong>
-                              </span>
-                              <span className="text-neutral-400 text-[10px]">
-                                {new Date(matchingWebhookLog.receivedAt).toLocaleTimeString()}
-                              </span>
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })()}
-
-                    {/* Repository Grid & Selection Section */}
-                    <div className="space-y-3 p-4 bg-neutral-900 rounded-xl border-none font-mono">
-                      <div className="flex items-center justify-between gap-3 flex-wrap">
-                        <div className="flex items-center gap-2">
-                          <FolderGit2 className="w-4 h-4 text-[#FF8A5C]" />
-                          <span className="text-xs font-bold text-white uppercase tracking-wider">
-                            Select Repository ({fetchedRepos.length})
-                          </span>
-                        </div>
-
-                        <div className="flex items-center gap-2">
-                          <div className="relative">
-                            <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-neutral-500" />
-                            <input
-                              type="text"
-                              value={repoSearchQuery}
-                              onChange={(e) => setRepoSearchQuery(e.target.value)}
-                              placeholder="Filter repositories..."
-                              className="pl-8 pr-3 py-1.5 bg-black border-none rounded-xl text-white text-xs outline-none font-mono w-48"
-                            />
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              openGithubAppInstallPopup({
-                                installUrl: githubAppConfig?.installUrl || 'https://github.com/apps/letsWakeUp/installations/new',
-                                state: workflowId,
-                                onSuccess: async (data: any) => {
-                                  if (data.installationId) {
-                                    try {
-                                      await bindUserGithubInstallationId(data.installationId);
-                                    } catch (e) {
-                                      console.error('Failed to bind installation ID:', e);
-                                    }
-                                  } else {
-                                    try {
-                                      await syncUserGithubStatus();
-                                    } catch (e) {
-                                      console.error('Failed to sync GitHub installation status:', e);
-                                    }
-                                  }
-                                  handleFetchGithubRepos();
-                                },
-                              });
-                            }}
-                            className="px-3 py-1.5 bg-neutral-800 hover:bg-neutral-750 text-neutral-200 hover:text-white rounded-xl text-xs font-bold transition-colors cursor-pointer border-none flex items-center gap-1.5"
-                            title="Connect or Re-authorize GitHub App"
-                          >
-                            <Sparkles className="w-3.5 h-3.5 text-[#FF6C37]" />
-                            <span>Connect GitHub</span>
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => handleFetchGithubRepos()}
-                            className="p-2 bg-black hover:bg-neutral-800 text-neutral-400 hover:text-white rounded-xl border-none cursor-pointer transition-colors"
-                            title="Refresh Repositories"
-                          >
-                            <RefreshCw className={`w-3.5 h-3.5 ${isFetchingRepos ? 'animate-spin text-[#FF6C37]' : ''}`} />
-                          </button>
-                        </div>
-                      </div>
-
-                      {isFetchingRepos && fetchedRepos.length === 0 ? (
-                        <div className="p-6 text-center text-neutral-400 text-xs font-mono flex items-center justify-center gap-2 bg-black rounded-xl">
-                          <RefreshCw className="w-4 h-4 animate-spin text-[#FF8A5C]" /> Loading accessible repositories...
-                        </div>
-                      ) : fetchedRepos.length === 0 ? (
-                        <div className="p-4 bg-black rounded-xl text-neutral-400 text-xs font-mono text-center space-y-1">
-                          <p>No repositories retrieved.</p>
-                          <p className="text-[10px] text-neutral-500">
-                            Connect your GitHub App or enter a PAT token in advanced options below to load your public/private repositories.
-                          </p>
-                        </div>
-                      ) : (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-56 overflow-y-auto pr-1">
-                          {fetchedRepos
-                            .filter((r) => r.full_name.toLowerCase().includes(repoSearchQuery.toLowerCase()))
-                            .map((repo) => {
-                              const isSelected = githubRepo.toLowerCase() === repo.full_name.toLowerCase();
-                              return (
-                                <div
-                                  key={repo.id}
-                                  onClick={() => handleSelectRepoAndFetchBranches(repo)}
-                                  className={`p-3 rounded-xl flex flex-col justify-between text-xs transition-all cursor-pointer space-y-2 border-none ${
-                                    isSelected
-                                      ? 'bg-[#FF6C37]/15 ring-1 ring-[#FF6C37]/50 shadow-md'
-                                      : 'bg-black hover:bg-neutral-800/80'
-                                  }`}
-                                >
-                                  <div className="space-y-0.5">
-                                    <div className="flex items-center justify-between gap-2">
-                                      <span className={`font-bold truncate font-mono text-xs ${isSelected ? 'text-[#FF8A5C]' : 'text-white'}`}>
-                                        {repo.full_name}
-                                      </span>
-                                      <span
-                                        className={`px-1.5 py-0.2 text-[9px] font-bold rounded font-mono shrink-0 ${
-                                          repo.private ? 'bg-amber-950/80 text-amber-300' : 'bg-emerald-950/80 text-emerald-300'
-                                        }`}
-                                      >
-                                        {repo.private ? 'PRIVATE' : 'PUBLIC'}
-                                      </span>
-                                    </div>
-                                    {repo.description && (
-                                      <p className="text-[10px] text-neutral-400 line-clamp-1">{repo.description}</p>
-                                    )}
-                                  </div>
-
-                                  <div className="flex items-center justify-between pt-1.5 border-t border-neutral-900 text-[10px] text-neutral-400 font-mono">
-                                    <span>
-                                      branch: <strong className="text-white">{repo.default_branch || 'main'}</strong>
-                                    </span>
-                                    <a
-                                      href={repo.html_url}
-                                      target="_blank"
-                                      rel="noreferrer"
-                                      onClick={(e) => e.stopPropagation()}
-                                      className="inline-flex items-center gap-1 text-[#FF8A5C] hover:text-white"
-                                    >
-                                      <span>GitHub</span>
-                                      <ExternalLink className="w-3 h-3" />
-                                    </a>
-                                  </div>
-                                </div>
-                              );
-                            })}
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Target Branch & Automation Config Card */}
-                    <div className="p-4 bg-neutral-900 rounded-xl space-y-4 border-none font-mono">
-                      <div className="flex items-center justify-between border-b border-neutral-800 pb-3">
-                        <div className="flex items-center gap-2">
-                          <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
-                          <span className="text-xs font-bold text-white uppercase tracking-wider">
-                            TARGET BRANCH & AUTOMATION SETTINGS
-                          </span>
-                        </div>
-                        <span className="px-2.5 py-1 bg-emerald-950 text-emerald-300 text-[10px] font-bold rounded font-mono">
-                          AUTOMATION ACTIVE
-                        </span>
-                      </div>
-
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        {/* 1. Selected Repository */}
-                        <div className="space-y-1.5">
-                          <label className="text-[10px] text-neutral-300 font-bold uppercase block flex items-center justify-between">
-                            <span>1. SELECTED REPOSITORY</span>
-                            <span className="text-[#FF8A5C] font-mono text-[9px]">PUBLIC & PRIVATE</span>
-                          </label>
-                          <input
-                            type="text"
-                            value={githubRepo}
-                            onChange={(e) => {
-                              setGithubRepo(e.target.value);
-                              setGithubEnabled(true);
-                            }}
-                            placeholder="e.g. ritik125V/WakeUpRunner"
-                            className="w-full px-3.5 py-2.5 bg-black border-none rounded-lg text-white text-xs outline-none font-mono"
-                          />
-                        </div>
-
-                        {/* 2. Select Branch */}
-                        <div className="space-y-1.5">
-                          <label className="text-[10px] text-neutral-300 font-bold uppercase block flex items-center justify-between">
-                            <span>2. TARGET BRANCH</span>
-                            <span className="text-[#FF8A5C] font-mono text-[9px]">
-                              {isLoadingBranches ? 'FETCHING BRANCHES...' : 'SELECT BRANCH'}
-                            </span>
-                          </label>
-                          <div className="space-y-2">
-                            <input
-                              type="text"
-                              value={githubBranch}
-                              onChange={(e) => setGithubBranch(e.target.value)}
-                              placeholder="main"
-                              className="w-full px-3.5 py-2.5 bg-black border-none rounded-lg text-white text-xs outline-none font-mono"
-                            />
-                            <div className="flex items-center gap-1.5 flex-wrap max-h-24 overflow-y-auto">
-                              {availableBranches.map((b) => (
-                                <button
-                                  key={b}
-                                  type="button"
-                                  onClick={() => setGithubBranch(b)}
-                                  className={`px-2.5 py-1.5 text-[10px] rounded-lg font-mono border-none cursor-pointer transition-all ${
-                                    githubBranch === b
-                                      ? 'bg-[#FF6C37] text-white font-bold shadow'
-                                      : 'bg-black text-neutral-400 hover:text-white hover:bg-neutral-800'
-                                  }`}
-                                >
-                                  {b}
-                                </button>
-                              ))}
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Email Alerts & Auto-Scan Buttons */}
-                      <div className="space-y-3 pt-3 border-t border-neutral-800">
-                        <div className="space-y-1">
-                          <label className="text-[10px] text-[#FF8A5C] uppercase font-bold block flex items-center gap-1">
-                            <Key className="w-3 h-3 text-[#FF6C37]" /> Commit Execution Report Email
-                          </label>
-                          <input
-                            type="email"
-                            value={notificationEmail}
-                            onChange={(e) => setNotificationEmail(e.target.value)}
-                            placeholder="e.g. dev-alerts@company.com"
-                            className="w-full px-3 py-2 bg-black border-none rounded-lg text-white text-xs outline-none font-mono"
-                          />
-                        </div>
-
-                        {githubRepo && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setIsGithubModalOpen(false);
-                              handleOpenScanner();
-                            }}
-                            className="w-full py-2.5 bg-[#FF6C37] hover:bg-[#FF8A5C] text-white font-bold text-xs rounded-lg border-none cursor-pointer flex items-center justify-center gap-1.5 shadow-lg transition-colors"
-                          >
-                            <Sparkles className="w-3.5 h-3.5" />
-                            <span>⚡ Scan & Auto-Import Endpoints from {githubRepo}</span>
-                          </button>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Advanced / Manual Webhook & Username Fetcher Collapsible */}
-                    <div className="pt-2">
-                      <button
-                        type="button"
-                        onClick={() => setShowAdvancedGithubConfig(!showAdvancedGithubConfig)}
-                        className="text-[11px] font-bold text-neutral-400 hover:text-[#FF8A5C] transition-colors bg-transparent border-none cursor-pointer flex items-center gap-1 font-mono"
-                      >
-                        <span>{showAdvancedGithubConfig ? '▲ Hide Advanced Manual Webhook & PAT Options' : '▼ Show Advanced Manual Webhook & PAT Options'}</span>
-                      </button>
-
-                      {showAdvancedGithubConfig && (
-                        <div className="mt-3 p-4 bg-neutral-900 rounded-xl space-y-4 border-none">
-                          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                            {/* Column 1: PAT Fetcher */}
-                            <div className="space-y-3">
-                              <label className="text-[10px] text-neutral-400 font-bold uppercase block">
-                                GitHub Username or Personal Access Token (PAT)
-                              </label>
-                              <div className="flex items-center gap-2">
-                                <input
-                                  type="text"
-                                  value={githubUserOrToken}
-                                  onChange={(e) => setGithubUserOrToken(e.target.value)}
-                                  placeholder="Username or ghp_xxx..."
-                                  className="flex-1 px-3 py-2 bg-black border-none rounded-lg text-white text-xs outline-none font-mono min-w-0"
-                                />
-                                <button
-                                  type="button"
-                                  onClick={() => handleFetchGithubRepos()}
-                                  disabled={isFetchingRepos || !githubUserOrToken.trim()}
-                                  className="px-3.5 py-2 bg-[#FF6C37] hover:bg-[#FF8A5C] text-white font-bold text-xs rounded-lg border-none cursor-pointer flex items-center gap-1.5 shrink-0 disabled:opacity-50"
-                                >
-                                  {isFetchingRepos ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Search className="w-3.5 h-3.5" />}
-                                  Fetch
-                                </button>
-                              </div>
-                            </div>
-
-                            {/* Column 2: Webhook Payload URL Box */}
-                            <div className="space-y-2">
-                              <div className="flex items-center justify-between text-[10px] font-bold text-neutral-300">
-                                <span>UNIFIED WEBHOOK PAYLOAD URL</span>
-                                <span className="text-emerald-400">JSON</span>
-                              </div>
-                              <div className="flex items-center gap-2 bg-black p-2 rounded-lg border-none">
-                                <code className="text-[11px] text-[#FF8A5C] truncate flex-1 font-mono">
-                                  {getBackendWebhookUrl(githubSecretToken || workflow?.githubSecretToken || 'secret-token')}
-                                </code>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    const url = getBackendWebhookUrl(githubSecretToken || workflow?.githubSecretToken || '');
-                                    navigator.clipboard.writeText(url);
-                                    setCopiedWebhookUrl(true);
-                                    setTimeout(() => setCopiedWebhookUrl(false), 2000);
-                                  }}
-                                  className="px-3 py-1 bg-[#FF6C37] hover:bg-[#FF8A5C] text-white rounded font-bold text-xs border-none cursor-pointer shrink-0 flex items-center gap-1"
-                                >
-                                  {copiedWebhookUrl ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                                  <span>{copiedWebhookUrl ? 'Copied' : 'Copy'}</span>
-                                </button>
-                              </div>
-                            </div>
-                          </div>
-
-                          {/* Render Error Callout if fetch failed */}
-                          {repoFetchError && (
-                            <div className="p-3 bg-red-950/40 text-red-300 rounded-lg text-xs font-mono border-none">
-                              ❌ {repoFetchError}
-                            </div>
-                          )}
-
-                          {/* Fetched Repositories Picker List */}
-                          {fetchedRepos.length > 0 && (
-                            <div className="space-y-2 pt-2 border-t border-neutral-800">
-                              <div className="flex items-center justify-between">
-                                <span className="text-[10px] font-bold text-neutral-300 uppercase">
-                                  Select Repository ({fetchedRepos.length} found)
-                                </span>
-                                <input
-                                  type="text"
-                                  value={repoSearchQuery}
-                                  onChange={(e) => setRepoSearchQuery(e.target.value)}
-                                  placeholder="Filter repositories..."
-                                  className="px-2.5 py-1 bg-black border-none rounded text-white text-xs outline-none font-mono w-48"
-                                />
-                              </div>
-
-                              <div className="max-h-56 overflow-y-auto space-y-1.5 pr-1 font-mono">
-                                {fetchedRepos
-                                  .filter((r) => r.full_name.toLowerCase().includes(repoSearchQuery.toLowerCase()))
-                                  .map((repo) => {
-                                    const isSelected = githubRepo === repo.full_name;
-                                    return (
-                                      <div
-                                        key={repo.id}
-                                        onClick={() => handleSelectRepoAndFetchBranches(repo)}
-                                        className={`p-2.5 rounded-lg cursor-pointer transition-all flex items-center justify-between text-xs ${
-                                          isSelected
-                                            ? 'bg-[#FF6C37]/15 text-white font-bold'
-                                            : 'bg-black hover:bg-neutral-950 text-neutral-300'
-                                        }`}
-                                      >
-                                        <div className="space-y-0.5 truncate flex-1 pr-2">
-                                          <div className="flex items-center gap-2">
-                                            <span className="text-[#FF8A5C] font-bold truncate">{repo.full_name}</span>
-                                            <span className={`px-1.5 py-0.2 text-[9px] rounded font-mono ${repo.private ? 'bg-amber-950/80 text-amber-300' : 'bg-emerald-950/80 text-emerald-300'}`}>
-                                              {repo.private ? 'PRIVATE' : 'PUBLIC'}
-                                            </span>
-                                          </div>
-                                          {repo.description && (
-                                            <p className="text-[10px] text-neutral-400 truncate">{repo.description}</p>
-                                          )}
-                                        </div>
-                                        <div className="flex items-center gap-2 shrink-0">
-                                          <span className="text-[10px] text-neutral-400 font-mono">
-                                            {repo.default_branch || 'main'}
-                                          </span>
-                                          {isSelected ? (
-                                            <span className="px-2 py-0.5 bg-emerald-600 text-white text-[10px] rounded font-bold flex items-center gap-1">
-                                              <Check className="w-3 h-3" /> Selected
-                                            </span>
-                                          ) : (
-                                            <span className="px-2 py-0.5 bg-neutral-800 text-neutral-300 hover:text-white text-[10px] rounded">
-                                              Select
-                                            </span>
-                                          )}
-                                        </div>
-                                      </div>
-                                    );
-                                  })}
-                              </div>
-                            </div>
-                          )}
-
-                          {/* Selected Repo & Branch Configuration Box */}
-                          <div className="p-3 bg-black rounded-lg space-y-3">
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                              <div className="space-y-1">
-                                <label className="text-[10px] text-neutral-400 uppercase font-bold block">
-                                  Selected Repository
-                                </label>
-                                <input
-                                  type="text"
-                                  value={githubRepo}
-                                  onChange={(e) => setGithubRepo(e.target.value)}
-                                  placeholder="e.g. ritik125V/WakeUp"
-                                  className="w-full px-3 py-2 bg-neutral-900 border-none rounded text-white text-xs outline-none font-mono"
-                                />
-                              </div>
-                              <div className="space-y-1">
-                                <label className="text-[10px] text-neutral-400 uppercase font-bold block">
-                                  Target Branch
-                                </label>
-                                <div className="flex items-center gap-1.5">
-                                  <input
-                                    type="text"
-                                    value={githubBranch}
-                                    onChange={(e) => setGithubBranch(e.target.value)}
-                                    placeholder="main"
-                                    className="flex-1 px-3 py-2 bg-neutral-900 border-none rounded text-white text-xs outline-none font-mono"
-                                  />
-                                  {['main', 'master', 'dev', 'staging'].map((b) => (
-                                    <button
-                                      key={b}
-                                      type="button"
-                                      onClick={() => setGithubBranch(b)}
-                                      className={`px-2 py-2 text-[10px] rounded font-mono border-none cursor-pointer ${
-                                        githubBranch === b
-                                          ? 'bg-purple-600 text-white font-bold'
-                                          : 'bg-neutral-800 text-neutral-400 hover:text-white'
-                                      }`}
-                                    >
-                                      {b}
-                                    </button>
-                                  ))}
-                                </div>
-                              </div>
-                            </div>
-
-                            {/* Auto-Create Webhook Button if PAT entered */}
-                            {githubUserOrToken && (githubUserOrToken.startsWith('ghp_') || githubUserOrToken.startsWith('github_pat_') || githubUserOrToken.length > 25) && (
-                              <div className="pt-2 border-t border-neutral-900 space-y-2">
-                                <button
-                                  type="button"
-                                  onClick={handleAutoCreateWebhookOnGitHub}
-                                  disabled={isCreatingAutoWebhook || !githubRepo}
-                                  className="w-full py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded border-none cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-50"
-                                >
-                                  {isCreatingAutoWebhook ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
-                                  Auto-Create Webhook directly on GitHub Repository via PAT
-                                </button>
-                                {autoWebhookMsg && (
-                                  <p className="text-xs font-mono text-center text-emerald-300">{autoWebhookMsg}</p>
-                                )}
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Quick Setup Guide (Shown when Webhook is not yet active/verified) */}
-                    {(!workflow?.githubEnabled || !workflow?.githubRepo) && (
-                      <div className="p-4 bg-neutral-900 rounded-xl space-y-2 border-none">
-                        <span className="text-xs font-bold text-white block">
-                          Quick GitHub Webhook Setup Guide
-                        </span>
-                        <ol className="list-decimal list-inside space-y-1 text-xs text-neutral-300 leading-relaxed">
-                          <li>
-                            Open GitHub Repo $\rightarrow$ <strong>Settings</strong> $\rightarrow$ <strong>Webhooks</strong> $\rightarrow$ <strong>Add webhook</strong>.
-                          </li>
-                          <li>Paste the <strong>Payload URL</strong> copied above.</li>
-                          <li>Set <strong>Content type</strong> to <code className="text-emerald-400">application/json</code> and select <strong>Just the push event</strong>.</li>
-                        </ol>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {/* TAB 2: Push Simulation */}
-                {githubModalTab === 'simulation' && (
-                  <div className="space-y-4">
-                    <div className="p-5 bg-neutral-900 rounded-xl space-y-3 border-none">
-                      <div className="flex items-center gap-2 text-[#FF8A5C] font-bold text-sm">
-                        <Zap className="w-4 h-4 text-amber-400" />
-                        Simulate Git Push Webhook Event
-                      </div>
-                      <p className="text-neutral-400 text-xs leading-relaxed">
-                        Test your workflow execution against simulated Git push events in real-time. This sends a mock GitHub push payload to verify step execution without pushing commits to GitHub.
-                      </p>
-
-                      <div className="p-3 bg-black rounded-lg space-y-2 font-mono text-xs border-none">
-                        <div className="flex items-center justify-between text-neutral-400">
-                          <span>Simulated Repo:</span>
-                          <span className="text-white font-bold">{githubRepo || 'ritik125V/WakeUp'}</span>
-                        </div>
-                        <div className="flex items-center justify-between text-neutral-400">
-                          <span>Target Branch:</span>
-                          <span className="text-emerald-400 font-bold">{githubBranch || 'main'}</span>
-                        </div>
-                        <div className="flex items-center justify-between text-neutral-400">
-                          <span>Event Payload:</span>
-                          <span className="text-purple-300 font-bold">ref: refs/heads/{githubBranch || 'main'}</span>
-                        </div>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={handleSimulateGitPush}
-                        disabled={isSimulatingPush}
-                        className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-lg border-none cursor-pointer flex items-center justify-center gap-2 shadow-lg disabled:opacity-50 transition-colors"
-                      >
-                        {isSimulatingPush ? (
-                          <RefreshCw className="w-4 h-4 animate-spin text-white" />
-                        ) : (
-                          <Zap className="w-4 h-4 fill-current text-white" />
-                        )}
-                        Dispatch Git Push Webhook Simulation
-                      </button>
-
-                      {pushSimResult && (
-                        <div className="p-4 bg-black rounded-xl space-y-2 border-none">
-                          <span className="text-xs font-bold text-emerald-400 block">Simulation Telemetry Output:</span>
-                          <pre className="text-xs font-mono text-neutral-200 whitespace-pre-wrap leading-relaxed">
-                            {pushSimResult}
-                          </pre>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                )}
-
-                {/* TAB 3: Repo Endpoint Scanner */}
-                {githubModalTab === 'scanner' && (
-                  <div className="space-y-4">
-                    <div className="p-5 bg-neutral-900 rounded-xl space-y-3 border-none">
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2 text-purple-300 font-bold text-sm">
-                          <Code className="w-4 h-4 text-purple-400" />
-                          GitHub Repository Code Scanner
-                        </div>
-                        <span className="text-[10px] text-neutral-400 font-mono">AUTOMATED ROUTE EXTRACTION</span>
-                      </div>
-                      <p className="text-neutral-400 text-xs leading-relaxed">
-                        Scan all route files in <strong>{githubRepo || 'connected repository'}</strong> to automatically extract API endpoints (Express, NestJS, FastAPI, Next.js) and import them into this workflow.
-                      </p>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setIsGithubModalOpen(false);
-                          handleOpenScanner();
-                        }}
-                        className="w-full py-2.5 bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs rounded-lg border-none cursor-pointer flex items-center justify-center gap-2 shadow-lg transition-colors"
-                      >
-                        <Sparkles className="w-4 h-4 text-white" />
-                        Launch Code Endpoint Scanner for {githubRepo || 'Connected Repo'}
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                {/* TAB 4: Commit Execution Audit & Live Webhook Delivery Hits */}
-                {githubModalTab === 'history' && (
-                  <div className="space-y-4">
-                    {/* Section 1: Workflow Execution History */}
-                    <div className="p-4 bg-neutral-900 rounded-xl space-y-3 border-none">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold text-white flex items-center gap-1.5">
-                          <History className="w-4 h-4 text-cyan-400" /> Workflow Execution Runs ({pastRuns.length})
-                        </span>
-                        <button
-                          type="button"
-                          onClick={loadPastRuns}
-                          disabled={loadingPastRuns}
-                          className="px-2.5 py-1 bg-black text-neutral-300 hover:text-white rounded text-[10px] font-bold border-none cursor-pointer flex items-center gap-1"
-                        >
-                          <RefreshCw className={`w-3 h-3 ${loadingPastRuns ? 'animate-spin' : ''}`} />
-                          Refresh
-                        </button>
-                      </div>
-
-                      {loadingPastRuns ? (
-                        <div className="py-8 text-center text-neutral-400 font-mono text-xs flex items-center justify-center gap-2">
-                          <RefreshCw className="w-4 h-4 animate-spin text-emerald-400" /> Loading past execution runs...
-                        </div>
-                      ) : pastRuns.length === 0 ? (
-                        <div className="py-6 text-center text-neutral-400 font-mono text-xs space-y-1">
-                          <div>No past execution runs recorded yet.</div>
-                          <div className="text-[10px] text-neutral-400">Trigger a push simulation or manual run to generate logs.</div>
-                        </div>
-                      ) : (
-                        <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
-                          {pastRuns.map((run) => (
-                            <div
-                              key={run._id}
-                              className="p-3 bg-black rounded-lg border-none flex items-center justify-between gap-3 text-xs font-mono"
-                            >
-                              <div className="space-y-1 min-w-0 flex-1">
-                                <div className="flex items-center gap-2 flex-wrap">
-                                  <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                                    run.status === 'PASSED'
-                                      ? 'bg-emerald-500/20 text-emerald-300'
-                                      : 'bg-red-500/20 text-red-300'
-                                  }`}>
-                                    {run.status}
-                                  </span>
-                                  <span className="text-neutral-300 font-bold">
-                                    {run.triggeredBy || 'Manual Run'}
-                                  </span>
-                                  {run.commitHash && (
-                                    <span className="text-[10px] text-purple-300 font-mono">
-                                      #{run.commitHash.substring(0, 7)}
-                                    </span>
-                                  )}
-                                </div>
-                                <div className="text-[10px] text-neutral-400 flex items-center gap-3">
-                                  <span>Passed: {run.passedSteps}/{run.totalSteps} steps</span>
-                                  <span>Duration: {run.totalDurationMs}ms</span>
-                                  <span>{new Date(run.executedAt).toLocaleString()}</span>
-                                </div>
-                              </div>
-
-                              <button
-                                type="button"
-                                onClick={() => router.push(`/workflows/${workflowId}/report`)}
-                                className="px-3 py-1.5 bg-neutral-900 hover:bg-neutral-850 text-[#FF8A5C] hover:text-white font-bold rounded text-xs border-none cursor-pointer flex items-center gap-1 shrink-0"
-                              >
-                                <FileText className="w-3.5 h-3.5" />
-                                Report
-                              </button>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Section 2: Live Incoming Webhook Delivery Logs */}
-                    <div className="p-4 bg-neutral-900 rounded-xl space-y-3 border-none">
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs font-bold text-emerald-300 flex items-center gap-1.5">
-                            <Zap className="w-4 h-4 text-emerald-400" /> Incoming Webhook HTTP Delivery Audit ({rawWebhookLogs.length})
-                          </span>
-                          <span className="text-[9px] px-1.5 py-0.2 bg-emerald-500/20 text-emerald-400 rounded font-mono">
-                            LIVE MONGO LOGS
-                          </span>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={loadRawWebhookLogs}
-                          disabled={loadingRawWebhookLogs}
-                          className="px-2.5 py-1 bg-black text-neutral-300 hover:text-white rounded text-[10px] font-bold border-none cursor-pointer flex items-center gap-1"
-                        >
-                          <RefreshCw className={`w-3 h-3 ${loadingRawWebhookLogs ? 'animate-spin' : ''}`} />
-                          Refresh Hits
-                        </button>
-                      </div>
-
-                      {loadingRawWebhookLogs ? (
-                        <div className="py-8 text-center text-neutral-400 font-mono text-xs flex items-center justify-center gap-2">
-                          <RefreshCw className="w-4 h-4 animate-spin text-emerald-400" /> Loading incoming webhook logs...
-                        </div>
-                      ) : rawWebhookLogs.length === 0 ? (
-                        <div className="py-6 text-center text-neutral-400 font-mono text-xs space-y-1 bg-black p-4 rounded-lg">
-                          <div className="text-amber-300 font-bold">No Webhook Hits Received Yet</div>
-                          <div className="text-[10px] text-neutral-400 max-w-md mx-auto leading-relaxed">
-                            GitHub servers have not reached <code className="text-purple-300">/api/workflows/github-webhook</code> yet. Verify your GitHub Webhook Payload URL or check if your local/production server host is reachable.
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
-                          {rawWebhookLogs.map((log) => (
-                            <div
-                              key={log._id}
-                              className="p-3 bg-black rounded-lg border-none space-y-1 font-mono text-xs"
-                            >
-                              <div className="flex items-center justify-between gap-2">
-                                <div className="flex items-center gap-2 flex-wrap">
-                                  <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                                    log.status === 'SUCCESS'
-                                      ? 'bg-emerald-500/20 text-emerald-300'
-                                      : log.status === 'UNBOUND'
-                                      ? 'bg-amber-500/20 text-amber-300'
-                                      : log.status === 'PING'
-                                      ? 'bg-cyan-500/20 text-cyan-300'
-                                      : 'bg-red-500/20 text-red-300'
-                                  }`}>
-                                    {log.status}
-                                  </span>
-                                  <span className="text-white font-bold">{log.repoFullName || 'Unknown Repo'}</span>
-                                  <span className="text-[10px] text-purple-300">({log.branch})</span>
-                                </div>
-                                <span className="text-[10px] text-neutral-400">
-                                  {new Date(log.receivedAt).toLocaleTimeString()}
-                                </span>
-                              </div>
-
-                              <div className="text-[11px] text-neutral-300 flex items-center justify-between gap-2">
-                                <span className="truncate">"{log.commitMsg || 'No commit msg'}" by @{log.author || 'github'}</span>
-                                <span className="text-[10px] text-neutral-400 shrink-0">IP: {log.clientIp}</span>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Modal Footer Actions */}
-              <div className="flex items-center justify-between pt-3 border-t border-neutral-900 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsGithubModalOpen(false);
-                    handleOpenScanner();
-                  }}
-                  className="px-3 py-2 bg-purple-950/80 hover:bg-purple-900 text-purple-300 border-none text-xs font-bold rounded-lg cursor-pointer flex items-center gap-1.5"
-                >
-                  <Sparkles className="w-3.5 h-3.5 text-purple-400" />
-                  Open Code Scanner
-                </button>
-
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setIsGithubModalOpen(false)}
-                    className="px-4 py-2 bg-neutral-900 hover:bg-neutral-800 text-neutral-300 text-xs font-bold rounded-lg border-none cursor-pointer"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleSaveGithubSettings}
-                    disabled={saving}
-                    className="px-5 py-2 bg-[#FF6C37] hover:bg-[#FF8A5C] text-white text-xs font-bold rounded-lg border-none cursor-pointer shadow-md disabled:opacity-50"
-                  >
-                    {saving ? 'Saving...' : 'Save Settings'}
-                  </button>
-                </div>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-
         {/* Code Endpoint Scanner & Auto-Step Builder Modal */}
         {isScannerModalOpen && (
           <motion.div
@@ -3602,8 +2295,8 @@ export default function WorkflowDetailPage() {
                       : 'bg-transparent text-neutral-400 hover:text-white'
                   }`}
                 >
-                  <GitBranch className="w-4 h-4" />
-                  <span>GitHub Repository</span>
+                  <Globe className="w-4 h-4" />
+                  <span>Public Repository</span>
                 </button>
 
                 <button
@@ -3619,7 +2312,7 @@ export default function WorkflowDetailPage() {
                   }`}
                 >
                   <Laptop className="w-4 h-4 text-emerald-400" />
-                  <span>Local Machine Files & Folders</span>
+                  <span>Local Files &amp; Folders</span>
                 </button>
               </div>
 
@@ -3677,13 +2370,13 @@ export default function WorkflowDetailPage() {
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <div className="space-y-1">
                         <label className="text-[10px] text-neutral-300 font-bold uppercase block">
-                          GitHub Repository (owner/repo)
+                          Public GitHub Repository (owner/repo or URL)
                         </label>
                         <input
                           type="text"
                           value={scannerRepoFullName}
                           onChange={(e) => setScannerRepoFullName(e.target.value)}
-                          placeholder="e.g. ritik125V/WakeUp"
+                          placeholder="e.g. expressjs/express or https://github.com/owner/repo"
                           className="w-full px-3 py-2 bg-black border-none rounded-lg text-white text-xs outline-none font-mono"
                         />
                       </div>
@@ -4017,110 +2710,6 @@ export default function WorkflowDetailPage() {
               </div>
             </motion.div>
           </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* AI Spec Import Modal */}
-      <AiSpecImportModal
-        isOpen={isAiSpecModalOpen}
-        onClose={() => setIsAiSpecModalOpen(false)}
-        onImport={handleImportAiSpec}
-      />
-
-      {/* SAVED RUN HISTORY MODAL DRAWER */}
-      <AnimatePresence>
-        {isRunHistoryOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm font-mono">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              className="w-full max-w-3xl p-6 bg-neutral-950 rounded-2xl space-y-4 shadow-2xl border-none max-h-[85vh] overflow-y-auto"
-            >
-              <div className="flex items-center justify-between border-b border-neutral-900 pb-3">
-                <div className="flex items-center gap-2">
-                  <History className="w-5 h-5 text-purple-400" />
-                  <div>
-                    <h3 className="text-sm font-bold text-white">Execution Run History</h3>
-                    <p className="text-[11px] text-neutral-400">Past executions saved in database (including automated GitHub push triggers)</p>
-                  </div>
-                </div>
-                <button
-                  onClick={() => setIsRunHistoryOpen(false)}
-                  className="p-1 hover:bg-neutral-900 rounded text-neutral-400 hover:text-white border-none cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
-              {loadingPastRuns ? (
-                <div className="p-12 text-center text-xs text-neutral-400 flex items-center justify-center gap-2">
-                  <RefreshCw className="w-4 h-4 animate-spin text-purple-400" /> Loading execution run history...
-                </div>
-              ) : pastRuns.length === 0 ? (
-                <div className="p-12 text-center text-xs text-neutral-500 bg-neutral-900/40 rounded-xl">
-                  No past execution run reports recorded in database yet.
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  {pastRuns.map((run) => (
-                    <div
-                      key={run._id}
-                      className="p-4 bg-neutral-900/80 hover:bg-neutral-900 rounded-xl space-y-2 border border-white/5 transition-all text-xs"
-                    >
-                      <div className="flex items-center justify-between flex-wrap gap-2">
-                        <div className="flex items-center gap-2">
-                          {run.summary?.overallStatus === 'success' ? (
-                            <span className="px-2.5 py-0.5 bg-emerald-950 text-emerald-400 text-[10px] font-bold rounded flex items-center gap-1">
-                              <CheckCircle2 className="w-3 h-3 text-emerald-400" /> PASSED
-                            </span>
-                          ) : (
-                            <span className="px-2.5 py-0.5 bg-red-950 text-red-400 text-[10px] font-bold rounded flex items-center gap-1">
-                              <XCircle className="w-3 h-3 text-red-400" /> FAILED
-                            </span>
-                          )}
-
-                          {run.triggerSource === 'github_commit' ? (
-                            <span className="px-2 py-0.5 bg-purple-950 text-purple-300 text-[10px] font-bold rounded flex items-center gap-1">
-                              <GitBranch className="w-3.5 h-3.5 text-purple-400" /> GitHub Webhook
-                            </span>
-                          ) : (
-                            <span className="px-2 py-0.5 bg-neutral-800 text-neutral-300 text-[10px] font-bold rounded">
-                              {run.triggerSource || 'Manual'}
-                            </span>
-                          )}
-                        </div>
-
-                        <div className="flex items-center gap-2 text-neutral-400 text-[11px]">
-                          <span><Zap className="w-3 h-3 text-amber-400 inline" /> {run.summary?.totalTimeMs || 0}ms</span>
-                          <span>{new Date(run.createdAt).toLocaleString()}</span>
-                          <button
-                            onClick={() => {
-                              setIsRunHistoryOpen(false);
-                              router.push(`/workflows/${workflowId}/report`);
-                            }}
-                            className="px-3 py-1 bg-[#FF6C37] hover:bg-[#FF8A5C] text-white font-bold text-[11px] rounded transition-all cursor-pointer border-none shadow-sm"
-                          >
-                            Open Report Page
-                          </button>
-                        </div>
-                      </div>
-
-                      {run.commitInfo?.commitMsg && (
-                        <div className="text-[11px] text-neutral-300 flex items-center gap-2 pt-1 border-t border-neutral-800/60">
-                          <GitCommit className="w-3.5 h-3.5 text-purple-400 shrink-0" />
-                          <span className="truncate">&quot;{run.commitInfo.commitMsg}&quot;</span>
-                          {run.commitInfo?.author && (
-                            <span className="text-neutral-500 text-[10px]">by {run.commitInfo.author}</span>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </motion.div>
-          </div>
         )}
       </AnimatePresence>
     </div>
