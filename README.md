@@ -1,198 +1,171 @@
-# Putman ⚡
+# Putman
 
-> **Open-Source, Local-First Multi-Step API Workflow & Journey Runner**  
-> *The lightweight, privacy-focused Postman alternative. No accounts, no cloud database lock-in, zero tracking, sub-millisecond execution.*
+**Open-source, local-first multi-step API workflow and journey runner.**  
+A fast, privacy-focused alternative to Postman — zero accounts, zero cloud lock-in, zero telemetry, with direct localhost loopback, a stateless Cloudflare Edge Runner for public APIs, and an optional native Rust Desktop engine.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Live App](https://img.shields.io/badge/Live-putman.r8r.in-10b981)](https://putman.r8r.in)
+[![Edge Runner](https://img.shields.io/badge/Edge_Runner-putman--edge--runner-f38020)](https://github.com/ritik125V/putman-edge-runner)
 [![Next.js](https://img.shields.io/badge/Next.js-16.3.4-black?logo=next.js)](https://nextjs.org/)
 [![React](https://img.shields.io/badge/React-19.2.8-61dafb?logo=react)](https://react.dev/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-Strict_Zero_Errors-3178c6?logo=typescript)](https://www.typescriptlang.org/)
-[![Storage](https://img.shields.io/badge/Storage-100%25_Local-purple)](docs/CORE_SERVICES_ARCHITECTURE.md)
-[![Auth](https://img.shields.io/badge/Auth-Zero_Login_Required-orange)](#-why-putman)
-[![Quality](https://img.shields.io/badge/Architecture_Benchmark-100%25_Pass-brightgreen)](scripts/benchmark-architecture.js)
-[![Rust Core](https://img.shields.io/badge/Desktop_Core-Rust_Tokio_Sockets-dea584?logo=rust)](#-dual-execution-engine-architecture)
+[![TypeScript](https://img.shields.io/badge/TypeScript-Strict-3178c6?logo=typescript)](https://www.typescriptlang.org/)
 
 ---
 
-## 🌟 Table of Contents
-- [Why Putman?](#-why-putman)
-- [Feature Comparison Matrix](#-feature-comparison-matrix)
-- [Key Features](#-key-features)
-- [Dual-Execution Engine Architecture](#-dual-execution-engine-architecture)
-- [Quickstart (Local Development)](#-quickstart-local-development)
-- [Production Deployment Guide](#-production-deployment-guide)
-  - [Option A: Vercel (1-Click Web Deployment)](#option-a-vercel-recommended-for-web)
-  - [Option B: Docker / Container (Self-Hosted)](#option-b-docker--containerized-deployment)
-  - [Option C: Node.js Standalone (Linux VPS / PM2)](#option-c-nodejs-standalone-vps--systemd)
-- [Putman Desktop (Native OS Sockets Engine)](#-putman-desktop)
-- [Project Architecture & Directory Layout](#-project-architecture--directory-layout)
-- [Quality Benchmarks & Tests](#-quality-benchmarks--tests)
-- [Security & Privacy Guarantees](#-security--privacy-guarantees)
-- [Contributing & License](#-contributing--license)
+## Table of Contents
+
+- [Why Putman?](#why-putman)
+- [Putman vs. Traditional Tools](#putman-vs-traditional-tools)
+- [Key Features](#key-features)
+- [Execution Architecture](#execution-architecture)
+- [Quickstart](#quickstart)
+- [Production Deployment](#production-deployment)
+- [Putman Desktop](#putman-desktop)
+- [Project Layout](#project-layout)
+- [Verification & Tests](#verification--tests)
+- [Security & Privacy](#security--privacy)
+- [Contributing & License](#contributing--license)
 
 ---
 
-## 💡 Why Putman?
+## Why Putman?
 
-Modern API testing tools have shifted away from developer productivity toward enterprise monetization. They force you to create cloud accounts, mandate corporate SSO, upload your private API endpoints and authorization headers to proprietary servers, and restrict core features behind paywalls.
+Most API clients require cloud accounts, force workspace sync onto vendor servers, and gate multi-step chaining or load testing behind paid plans. Putman takes a different approach:
 
-**Putman** is built from the ground up on three immutable principles:
-
-1. **Zero Login / Zero Tracking**: Open the page and immediately build workflows. No signups, no team invites, no telemetry tracking, and no cloud databases.
-2. **100% Local-First Data Sovereignty**: All workflows, request headers, tokens, and response histories reside solely inside your browser (`localStorage`) or local filesystem. Your secrets never leave your device.
-3. **True Multi-Step Journey Testing**: APIs do not exist in isolation. Putman is built specifically for chaining dependent requests (e.g. `Register User` ➔ `Login` ➔ `Extract Bearer Token & Cookies` ➔ `Call Protected Resource` ➔ `Validate & Cleanup`).
+1. **Zero Login, Zero Tracking**: Open the app and start building immediately — no signup, no team gates, and no analytics telemetry.
+2. **Local-First Sovereignty**: Workflows, headers, cookies, tokens, and run histories live strictly in your browser (`localStorage`) or local standalone runtime.
+3. **End-to-End API Journeys**: Built from the ground up for dependent multi-step flows (`Signup` → `Login` → `Extract Token & Cookies` → `Authenticated Requests` → `Assertions & Report`).
 
 ---
 
-## 📊 Feature Comparison Matrix
+## Putman vs. Traditional Tools
 
-| Feature | **Putman ⚡** | Postman | Insomnia | Hoppscotch |
+| Capability | Putman | Postman | Insomnia | Hoppscotch |
 | :--- | :---: | :---: | :---: | :---: |
-| **Account Required** | ❌ **Never** (Zero Login) | Mandatory Cloud Account | Account Prompted | Optional / Cloud |
-| **Storage Architecture** | 🏠 **100% Local-First** | ☁️ Cloud Synced | ☁️ Cloud Default | ☁️ Cloud / Local |
-| **Multi-Step Request Chaining** | ✅ **Native Drag-and-Drop Pipeline** | ⚠️ Complex JS Scripts | ⚠️ Clunky Plugins | ⚠️ Basic Chaining |
-| **Sequential Cookie Jar** | ✅ **Stateful Multi-Cookie Forwarding** | Basic | Basic | ❌ Limited |
-| **Localhost Execution** | ✅ **Direct Loopback (0 CORS)** | Requires Desktop Agent | Native | Blocked by Browser CORS |
-| **Desktop Native Engine** | ⚡ **Rust Tokio Kernel Sockets** | Electron Heavy | Electron Heavy | Web / PWA |
-| **High-Scale Load Testing** | 🚀 **AutoCannon (26k+ RPS) & Web Workers** | Paid Add-on | ❌ Third-party only | ❌ None |
-| **License** | 📜 **100% Open Source (MIT)** | Proprietary / Freemium | Freemium | Open Source |
+| **Account Required** | Never | Required | Prompted | Optional / Cloud |
+| **Default Storage** | 100% Local (`localStorage`) | Cloud Synced | Cloud Default | Cloud / Local |
+| **Multi-Step Chaining** | Native pipeline & extraction | Manual scripts | Manual scripts / plugins | Basic chaining |
+| **Cookie Carryover** | Automatic sequential jar | Basic | Basic | Limited |
+| **Localhost Calls** | Direct loopback (no agent) | Requires desktop agent | Native | Browser CORS limits |
+| **Public 0-CORS Relay** | Open-source Cloudflare Worker | Proprietary cloud | Proprietary cloud | Proxy |
+| **Load Testing** | Web Workers + Rust Tokio desktop | Paid add-on | Third-party | None |
+| **License** | MIT | Proprietary | Freemium | MIT |
 
 ---
 
-## ✨ Key Features
+## Key Features
 
-### 🔗 1. Multi-Step Journey Orchestration
-- Build sequential API execution pipelines with reordering, cloning, disabling, and individual step execution.
-- Set global Base URLs with automatic path concatenation or per-step overrides.
-- Inspect complete execution histories, request timings, status codes, and payload round-trips.
+### 1. Multi-Step Workflow Orchestration
+- Drag-and-drop request pipelines with cloning, disabling/skipping, per-step execution, and full-journey runs.
+- Global workflow Base URLs with automatic path resolution and per-step overrides.
+- Full request/response inspection with status assertions and round-trip latency timings.
 
-### 🧩 2. Dynamic Variable Extraction & Templating
-- Extract data from responses using intuitive dot notation and JSONPath syntax (e.g. `data.token`, `items[0].id`, `auth.refreshToken`).
-- Interpolate extracted values into subsequent step URLs, query parameters, headers, or body payloads via `{{variableName}}` handlebars syntax.
+### 2. Variable Templating & JSONPath Extraction
+- Interpolate `{{variable}}` placeholders across URLs, query parameters, headers, and request bodies.
+- Extract nested response values via dot notation and array indexing (e.g., `data.token`, `$.items[0].id`) for immediate use in downstream steps.
 
-### 🍪 3. Stateful Sequential Cookie Jar
-- Capture multi-value `Set-Cookie` response headers automatically across steps.
-- Deduplicates and automatically forwards session tokens, CSRF tokens, and auth cookies into subsequent requests without manual script writing.
+### 3. Stateful Cookie Jar
+- Captures multi-value `Set-Cookie` headers across sequential steps cleanly.
+- Deduplicates and forwards cookies automatically into subsequent requests without boilerplate scripts.
 
-### ⚡ 4. High-Performance Scale & Load Testing
-- **Web App**: Non-blocking Web Worker scale engine running isolated threads with live telemetry and response percentile visualization.
-- **Desktop App**: AutoCannon-grade multi-threaded engine achieving **20,000–26,000+ RPS** with sub-2.5ms wire latency on local OS kernel sockets.
+### 4. Rich Response & Media Inspector
+- Syntax-colored JSON viewer with collapsible object/array trees (`▼` / `▶`) and customizable editor text colors.
+- Automatic inline rendering for **HTML** (sandboxed preview frame), **SVG** and binary images (`PNG`, `JPEG`, `WebP`, `GIF`, `AVIF`), **PDF**, **Audio**, and **Video** responses.
 
-### 🎨 5. Seven VS Code & Telemetry Design Themes
-- Instant zero-flash switching between 7 high-contrast themes:
-  - 🌙 **Putman Dark** (Default)
-  - 🧛 **Dracula Official**
-  - 🐼 **Panda Syntax**
-  - 🌌 **Tokyo Night Storm**
-  - 🎨 **Monokai Pro**
-  - 🛰️ **Orion N5** (Aerospace Carbon, Signal Orange & Phosphor Mint)
-  - ☀️ **Modern Clean Light**
-- Custom editor and response text color pickers with persistent CSS variables.
+### 5. AI Agent Tiny URL Import & AST Route Discovery
+- **Tiny URL Import** (`/api/import/tiny` + `/i/<id>`): Copy an environment-aware prompt (`localhost` locally or your production domain) into any AI coding assistant; it encodes workflows into Brotli-compressed, AES-256-GCM encrypted links for one-click import.
+- **Endpoint Scanner**: Built-in AST parser scanning local source folders or public GitHub repositories (`Express`, `FastAPI`, `Django`, `Spring Boot`, `Next.js`).
 
-### 💾 6. Decoupled Two-Tier Storage
-- **Sanitized Workflow Blueprints** (`wakeup_local_workflows_v1`): Shareable workflow structures with deterministic 24-character hexadecimal MongoDB ObjectIds.
-- **Carried Execution Secrets** (`wakeup_local_api_data_v1`): Separately preserved runtime cookie jars, authorization secrets, and response cache.
-- Complete offline JSON backup export and instant import with schema validation.
+### 6. Scale & Load Testing
+- **Web App**: Non-blocking Web Worker load generator with real-time throughput, error counts, and latency percentiles.
+- **Desktop App**: Multi-threaded Rust Tokio socket engine delivering raw OS-level benchmarking without browser socket caps.
 
-### 📄 7. Executive Audit Reports, Rich Media Preview & Import Tooling
-- **Rich Response & Media Preview**: Automatically renders HTML responses inside a sandboxed preview frame, displays SVG and binary images (`PNG`, `JPEG`, `WebP`, `GIF`, `AVIF`), PDFs, audio, and video inline alongside syntax-colored JSON tree folding (`▼`/`▶`).
-- **Executive PDF Reports**: Single-click PDF audit report generation, dynamically lazy-loaded (`jspdf`) on demand to preserve zero-bundle-bloat.
-- **AI Agent Tiny URL Import** (`/api/import/tiny` + `/i/<id>`): Copy an environment-aware prompt (auto-switching between `localhost` locally and your production domain) into your AI assistant; the agent posts the workflow to Putman's Tiny URL endpoint, receives a Brotli-compressed + AES-256-GCM encrypted short link, and imports it in one click.
-- **Code Endpoint Scanner**: Built-in AST route scanner for **Local Files & Folders** and **Public GitHub Repositories** (Express, FastAPI, Django, Spring Boot, and Next.js).
+### 7. Themes, Storage Controls & PDF Audit Reports
+- Instant zero-flash switching across **7 themes**: `Putman Dark`, `Dracula Official`, `Panda Syntax`, `Tokyo Night Storm`, `Monokai Pro`, `Orion N5`, and `Modern Clean Light`.
+- Two-tier decoupled `localStorage`: sanitized shareable blueprints (`wakeup_local_workflows_v1`) separated from carried runtime secrets/cookies (`wakeup_local_api_data_v1`), with JSON backup/restore.
+- Lazy-loaded `jsPDF` executive run report generation on demand.
 
 ---
 
-## 🏛️ Dual-Execution Engine Architecture
+## Execution Architecture
 
-Putman provides a unified frontend that intelligently switches between execution engines based on runtime environment and target URL:
+Putman routes each request dynamically based on runtime environment and target address:
 
-```
+```text
                     ┌──────────────────────────────────────────────┐
-                    │        Putman Interface (React 19)           │
-                    │  Workflow Pipeline • Tabs • Resizer • Editor │
+                    │         Putman Interface (React 19)          │
+                    │  Pipeline • Request Tabs • Resizer • Drawer  │
                     └──────────────────────┬───────────────────────┘
                                            │
-                        Is Running on Desktop or Web?
+                        Web Browser or Putman Desktop?
                                 ┌──────────┴──────────┐
-                          [Web Browser]         [Native Desktop]
+                          [Web Browser]        [Putman Desktop]
                                 │                     │
-                 Target URL Localhost or Public?      │
-                    ┌───────────┴───────────┐         ▼
-              [Localhost / LAN]    [Public Internet]  │  Native Rust Core Engine
-                    │                       │         │  (libputman_core.so)
-                    ▼                       ▼         │  • Tokio Async Sockets
-          Direct Browser Loopback   Cloudflare Edge   │  • Zero Browser CORS
-          (0-CORS, Direct Socket)   (run.putman.r8r)  │  • Arbitrary Header Control
-                    │                       │         │  • AutoCannon Scale Engine
-                    └───────────┬───────────┘         │
-                                │                     │
-                                ▼                     ▼
-                    ┌──────────────────────────────────────────────┐
-                    │              Target API Service              │
-                    │       (Local Server / Public Cloud API)      │
-                    └──────────────────────────────────────────────┘
+                 Localhost / LAN or Public?           ▼
+                    ┌───────────┴───────────┐   Native Rust Core
+              [Localhost / LAN]     [Public API]  (Tokio Sockets,
+                    │                     │        0 Browser CORS,
+                    ▼                     ▼        Arbitrary Headers)
+          Direct Loopback        Open-Source Edge Relay
+          (127.0.0.1, 0 hops)    (run.putman.r8r.in/api)
+                    │                     │
+                    └──────────┬──────────┘
+                               ▼
+                    ┌──────────────────────┐
+                    │  Target API Service  │
+                    └──────────────────────┘
 ```
+
+The public Cloudflare Edge Runner is maintained in its own open-source repository:  
+**[github.com/ritik125V/putman-edge-runner](https://github.com/ritik125V/putman-edge-runner)**
 
 ---
 
-## 🚀 Quickstart (Local Development)
+## Quickstart
 
 ### Prerequisites
-- **Node.js**: v20.9.0 or higher (matching Next.js 16 & Docker `node:20-alpine`)
+- **Node.js** `20.9.0` or higher
 - **npm**, **pnpm**, or **yarn**
 
 ### 1. Clone & Install
 ```bash
 git clone https://github.com/ritik125V/Putman.git
 cd Putman
-
 npm install
 ```
 
-### 2. Configure Environment (Optional)
-Copy the example environment file:
+### 2. Configure Environment *(Optional)*
 ```bash
 cp .env.example .env.local
 ```
-*(Default settings connect directly to the public Cloudflare Edge Runner for external APIs. You can also self-host the open-source [putman-edge-runner](https://github.com/ritik125V/putman-edge-runner) Worker and set `NEXT_PUBLIC_API_RUNNER_URL` to your own deployment.)*
 
-### 3. Run Development Server
+| Variable | Default | Description |
+| :--- | :--- | :--- |
+| `NEXT_PUBLIC_APP_URL` | `https://putman.r8r.in` | Canonical origin used for metadata and AI import prompts |
+| `NEXT_PUBLIC_API_RUNNER_URL` | `https://run.putman.r8r.in/api` | Edge runner endpoint (point to your own [putman-edge-runner](https://github.com/ritik125V/putman-edge-runner) deploy if self-hosting) |
+
+### 3. Start Development Server
 ```bash
 npm run dev
 ```
-Open [http://localhost:3000](http://localhost:3000) in your browser.
+Open [http://localhost:3000](http://localhost:3000).
 
 ---
 
-## 🚢 Production Deployment Guide
+## Production Deployment
 
-Putman configures Next.js `output: "standalone"` for Docker and Node.js standalone deployments (automatically omitted when `VERCEL` is set so Vercel uses its native packaging).
+[`next.config.ts`](next.config.ts) enables `output: "standalone"` for Docker and self-hosted Node.js deployments, and automatically omits it when `VERCEL` is set so Vercel uses its native packaging.
 
-### Option A: Vercel (Recommended for Web)
-Deploy Putman to Vercel with zero configuration:
+### Option A: Vercel
 ```bash
 npm install -g vercel
 vercel deploy --prod
 ```
 
-**Environment Variables for Vercel**:
-| Variable | Description | Recommended Value |
-| :--- | :--- | :--- |
-| `NEXT_PUBLIC_APP_URL` | Canonical domain for metadata & links | `https://your-domain.com` |
-| `NEXT_PUBLIC_API_RUNNER_URL` | Self-hosted or default [Cloudflare Edge Runner](https://github.com/ritik125V/putman-edge-runner) for public APIs | `https://run.putman.r8r.in/api` |
-
----
-
-### Option B: Docker / Containerized Deployment
-Build and run a production-ready, minimal Alpine Docker image:
-
-1. **Build Container**:
+### Option B: Docker
 ```bash
 docker build -t putman:latest .
-```
 
-2. **Run Container**:
-```bash
 docker run -d \
   -p 3000:3000 \
   -e NEXT_PUBLIC_APP_URL="https://your-domain.com" \
@@ -202,119 +175,105 @@ docker run -d \
   putman:latest
 ```
 
----
-
-### Option C: Node.js Standalone (VPS / Systemd / PM2)
-Build the standalone output and serve with Node:
-
+### Option C: Node.js Standalone (VPS / PM2)
 ```bash
-# 1. Build production standalone bundle
 npm run build
-
-# 2. Copy static assets to standalone directory
 cp -r .next/static .next/standalone/.next/
 cp -r public .next/standalone/
 
-# 3. Launch with Node or PM2
 PORT=3000 node .next/standalone/server.js
-# Or with PM2:
-pm2 start .next/standalone/server.js --name "putman-web" -- -p 3000
 ```
 
 ---
 
-## 🖥️ Putman Desktop
+## Putman Desktop
 
-For heavy local backend development, Docker container testing, and ultra-high RPS scale tests, run Putman Desktop:
-- **0 CORS Limitation**: Hit any internal IP or restricted header without CORS proxy delays.
-- **Native Rust Core Engine**: Tokio async socket pipeline compiled to zero-overhead shared binary (`libputman_core.so`).
+For unrestricted OS kernel sockets, arbitrary restricted headers (`User-Agent`, `Origin`, `Referer`, `Cookie`), and native Tokio load testing without browser socket limits, launch the companion Electron + Rust desktop app (`Port 3334`):
 
 ```bash
-# Launch Putman Desktop from this repository:
 npm run desktop
-
-# Or navigate directly:
-cd ../PutmanDesktop
-npm start
 ```
 
 ---
 
-## 📂 Project Architecture & Directory Layout
+## Project Layout
 
-```
+```text
 Putman/
 ├── src/
 │   ├── app/                                  # Next.js 16 App Router pages & API routes
-│   │   ├── api/import/tiny/route.ts          # Encrypted Tiny URL workflow import API
-│   │   ├── i/[id]/page.tsx                   # Short link workflow import page
+│   │   ├── api/import/tiny/route.ts          # Encrypted Tiny URL workflow import endpoint
+│   │   ├── i/[id]/page.tsx                   # Short-link workflow import page
 │   │   ├── layout.tsx                        # Root layout & ThemeProvider
 │   │   ├── page.tsx                          # Root redirect
-│   │   ├── profile/page.tsx                  # Storage telemetry & custom code colors
-│   │   ├── storage/page.tsx                  # Local blueprint & secret inspector
+│   │   ├── profile/page.tsx                  # Storage telemetry & editor color customization
+│   │   ├── storage/page.tsx                  # Local blueprint & carried secret inspector
 │   │   └── workflows/
 │   │       ├── page.tsx                      # Workflow manager & creation modal
-│   │       ├── import/page.tsx               # Legacy/direct workflow import route
+│   │       ├── import/page.tsx               # Direct workflow import page
 │   │       └── [id]/
-│   │           ├── page.tsx                  # Lean orchestrator page
-│   │           ├── report/page.tsx           # Audit report & PDF generator
-│   │           └── scale-test/page.tsx       # Scale testing engine & latency percentiles
+│   │           ├── page.tsx                  # Workflow editor orchestrator
+│   │           ├── report/page.tsx           # Run audit report & PDF export
+│   │           └── scale-test/page.tsx       # Scale testing & latency percentile view
 │   ├── components/
-│   │   ├── Navbar.tsx                        # Global navigation & theme switcher
-│   │   ├── SplitPaneResizer.tsx              # Draggable split-pane resizer
-│   │   ├── WorkflowImportView.tsx            # Shared workflow import preview & confirmation
-│   │   └── ApiResponseDrawer.tsx             # Inspect drawer with JSON & HTML/media preview
+│   │   ├── Navbar.tsx                        # Global header, route indicator & theme switcher
+│   │   ├── SplitPaneResizer.tsx              # Draggable request/response split resizer
+│   │   ├── WorkflowImportView.tsx            # Shared import preview & confirmation UI
+│   │   └── ApiResponseDrawer.tsx             # Inspect drawer with JSON tree & media preview
 │   ├── features/
 │   │   └── workflow-editor/
 │   │       ├── hooks/                        # useWorkflowEditor & useWorkflowRunner
-│   │       └── components/tabs/              # Request payload, headers, cookies, variables & AI import
+│   │       └── components/tabs/              # Payload, headers, cookies, variables & AI import
 │   ├── services/
-│   │   └── storage/                          # Local storage blueprints & carried data stores
+│   │   └── storage/                          # Decoupled blueprint & carried data stores
 │   ├── core/
 │   │   ├── engine/                           # runnerEngine, runnerClient & context binding
-│   │   └── theme/                            # 7 Theme definitions & semantic CSS tokens
+│   │   └── theme/                            # 7 Theme definitions & semantic CSS variables
 │   └── lib/
 │       ├── aiAgentImport.ts                  # Environment-aware AI prompt & import helpers
 │       ├── tinyWorkflowCodec.ts              # Brotli + AES-256-GCM Tiny URL codec
-│       ├── workflowLocalStorage.ts           # Schema validation, CRUD & MongoDB ObjectId standard
-│       └── pdfReportGenerator.ts             # Dynamic lazy-loaded PDF generator
+│       ├── workflowLocalStorage.ts           # Schema validation, CRUD & ObjectId helpers
+│       └── pdfReportGenerator.ts             # Lazy-loaded jsPDF generator
 ├── scripts/
-│   └── benchmark-architecture.js             # Automated 6-point architecture & quality benchmark
+│   └── benchmark-architecture.js             # Automated architecture & engine benchmark
+├── docs/                                     # Architecture & engine specifications
 ├── Dockerfile                                # Multi-stage production standalone container
-├── next.config.ts                            # Production output config (standalone outside Vercel)
-├── package.json
-└── tsconfig.json
+├── next.config.ts                            # Production build configuration
+├── LICENSE                                   # MIT License
+└── package.json
 ```
 
 ---
 
-## 🧪 Quality Benchmarks & Tests
+## Verification & Tests
 
-Putman enforces strict architectural guardrails to guarantee zero regressions, complete theme token coverage, and sub-millisecond core engine precision.
+Run the automated architecture benchmark and TypeScript check:
 
-To run the automated test and benchmark suite:
 ```bash
 npm test
+npx tsc --noEmit
 ```
 
-### Metrics Evaluated (100% Passing):
-1. **Interactive Drag Resizer**: Validates mouse and touch listeners for dynamic split-pane resizing.
-2. **Feature Integrity**: Asserts 5/5 core components (Jar, Drawer, Endpoint Scanner, AI Agent Tiny URL Importer, Preflight).
-3. **Dead Code Elimination**: Asserts zero legacy WebSocket dependencies and zero obsolete database code.
-4. **Theme System**: 100% token coverage across all 7 VS Code & Telemetry themes.
-5. **Bundle Optimization**: Asserts lazy-loading of heavy PDF libraries (`jspdf`).
-6. **Core Engine Correctness**: Asserts context variable interpolation (`{{var}}`) and nested JSONPath traversal.
+`npm test` (`scripts/benchmark-architecture.js`) verifies:
+1. Interactive split-pane drag resizer & UI feature integrity
+2. Zero legacy WebSocket or database dependencies
+3. Complete semantic CSS variable coverage across all 7 themes
+4. Lazy-loading of `jsPDF`
+5. Variable interpolation (`{{var}}`) and nested JSONPath extraction
+6. Editor ergonomics and header layout contracts
 
 ---
 
-## 🔒 Security & Privacy Guarantees
+## Security & Privacy
 
-- **No Remote Telemetry**: Putman does not send analytical pings, user metrics, or tracking cookies.
-- **Local Storage Isolation**: Secrets and tokens remain in your browser's private sandbox.
-- **Direct Loopback Protection**: `localhost` and `127.0.0.1` traffic is executed directly on your client and never sent through any third-party proxy.
+- **Zero Telemetry**: Putman sends no analytics, usage beacons, or tracking cookies.
+- **Browser Sandbox Isolation**: Workflows, auth headers, and session cookies remain in local browser storage.
+- **Direct Loopback Execution**: `localhost`, `127.0.0.1`, `.local`, and private LAN requests execute directly from your client and are never proxied through the cloud edge runner.
+- **Stateless Public Relay**: Public requests routed via [`putman-edge-runner`](https://github.com/ritik125V/putman-edge-runner) are statelessly forwarded with SSRF filtering and zero persistence.
 
 ---
 
-## 📄 License
+## Contributing & License
 
-Putman is released under the **MIT License**. Free for personal, commercial, and enterprise use.
+Contributions, bug reports, and pull requests are welcome.  
+Licensed under the **[MIT License](LICENSE)**.

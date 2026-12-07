@@ -2,6 +2,7 @@
   "name": "putman",
   "version": "1.0.0",
   "description": "Putman - Open Source, Local-First Multi-Step API Workflow & Journey Runner (Postman Alternative)",
+  "license": "MIT",
   "private": true,
   "scripts": {
     "dev": "next dev",
