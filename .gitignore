@@ -30,3 +30,13 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# local AI agent instructions & rules
+AGENTS.md
+AGENT_INSTRUCTIONS.md
+AGENT_RULES.md
+WEBSITE_LOCK_RULES.md
+CLAUDE.md
+.cursorrules
+.agent/
+.gemini/
