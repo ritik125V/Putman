@@ -1360,7 +1360,7 @@ export default function ScaleTestPage() {
             </div>
             <button
               type="button"
-              onClick={() => window.open('https://github.com/ritik-k-2003/WakeUpRunner/releases', '_blank')}
+              onClick={() => window.open('https://github.com/ritik125V/putman-desktop/releases', '_blank')}
               className="px-3 py-1.5 bg-[#FF6C37] hover:bg-[#FF8A5C] text-white font-bold text-[11px] rounded-lg transition-all flex items-center gap-1.5 border-none cursor-pointer shrink-0 shadow-md active:scale-95"
             >
               <Download className="w-3.5 h-3.5" />

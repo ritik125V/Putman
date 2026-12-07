@@ -188,7 +188,10 @@ PORT=3000 node .next/standalone/server.js
 
 ## Putman Desktop
 
-For unrestricted OS kernel sockets, arbitrary restricted headers (`User-Agent`, `Origin`, `Referer`, `Cookie`), and native Tokio load testing without browser socket limits, launch the companion Electron + Rust desktop app (`Port 3334`):
+For unrestricted OS kernel sockets, arbitrary restricted headers (`User-Agent`, `Origin`, `Referer`, `Cookie`), and native Tokio load testing without browser socket limits, use the companion Electron + Rust desktop app ([**putman-desktop**](https://github.com/ritik125V/putman-desktop), `Port 3334`).
+
+- **End Users**: Download installers for Windows (`.exe`), macOS (`.dmg`), or Linux (`.AppImage` / `.deb`) from [**GitHub Releases**](https://github.com/ritik125V/putman-desktop/releases).
+- **Developers (Local)**:
 
 ```bash
 npm run desktop
