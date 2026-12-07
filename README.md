@@ -154,7 +154,7 @@ Copy the example environment file:
 ```bash
 cp .env.example .env.local
 ```
-*(Default settings connect directly to the public Cloudflare Edge Runner for external APIs).*
+*(Default settings connect directly to the public Cloudflare Edge Runner for external APIs. You can also self-host the open-source [putman-edge-runner](https://github.com/ritik125V/putman-edge-runner) Worker and set `NEXT_PUBLIC_API_RUNNER_URL` to your own deployment.)*
 
 ### 3. Run Development Server
 ```bash
@@ -179,7 +179,7 @@ vercel deploy --prod
 | Variable | Description | Recommended Value |
 | :--- | :--- | :--- |
 | `NEXT_PUBLIC_APP_URL` | Canonical domain for metadata & links | `https://your-domain.com` |
-| `NEXT_PUBLIC_API_RUNNER_URL` | Cloudflare Edge Runner for public APIs | `https://run.putman.r8r.in/api` |
+| `NEXT_PUBLIC_API_RUNNER_URL` | Self-hosted or default [Cloudflare Edge Runner](https://github.com/ritik125V/putman-edge-runner) for public APIs | `https://run.putman.r8r.in/api` |
 
 ---
 
