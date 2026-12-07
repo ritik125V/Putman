@@ -142,8 +142,8 @@ Putman provides a unified frontend that intelligently switches between execution
 
 ### 1. Clone & Install
 ```bash
-git clone https://github.com/ritik125V/WakeUpRunner.git
-cd WakeUpRunner
+git clone https://github.com/ritik125V/Putman.git
+cd Putman
 
 npm install
 ```
@@ -242,7 +242,7 @@ npm start
 ## 📂 Project Architecture & Directory Layout
 
 ```
-WakeUpRunner/
+Putman/
 ├── src/
 │   ├── app/                                  # Next.js 16 App Router pages
 │   │   ├── layout.tsx                        # Root layout & ThemeProvider
