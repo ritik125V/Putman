@@ -165,7 +165,7 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 
 ## 🚢 Production Deployment Guide
 
-Putman is pre-configured with Next.js `output: "standalone"`, enabling ultra-fast, lightweight deployments anywhere.
+Putman configures Next.js `output: "standalone"` for Docker and Node.js standalone deployments (automatically omitted when `VERCEL` is set so Vercel uses its native packaging).
 
 ### Option A: Vercel (Recommended for Web)
 Deploy Putman to Vercel with zero configuration:
