@@ -94,10 +94,11 @@ Modern API testing tools have shifted away from developer productivity toward en
 - **Carried Execution Secrets** (`wakeup_local_api_data_v1`): Separately preserved runtime cookie jars, authorization secrets, and response cache.
 - Complete offline JSON backup export and instant import with schema validation.
 
-### 📄 7. Executive Audit Reports & Import Tooling
-- Single-click PDF audit report generation, dynamically lazy-loaded (`jspdf`) on demand to preserve zero-bundle-bloat.
-- **AI Agent Tiny URL Import** (`/api/import/tiny` + `/i/<id>`): Copy a standardized prompt into your AI assistant; the agent sends the workflow to Putman's Tiny URL endpoint, receives a Brotli-compressed + AES-256-GCM encrypted short link, and imports it in one click.
-- Built-in AST Route Scanner for **Local Files & Folders** and **Public Repositories** (Express, FastAPI, Django, Spring Boot, and Next.js).
+### 📄 7. Executive Audit Reports, Rich Media Preview & Import Tooling
+- **Rich Response & Media Preview**: Automatically renders HTML responses inside a sandboxed preview frame, displays SVG and binary images (`PNG`, `JPEG`, `WebP`, `GIF`, `AVIF`), PDFs, audio, and video inline alongside syntax-colored JSON tree folding (`▼`/`▶`).
+- **Executive PDF Reports**: Single-click PDF audit report generation, dynamically lazy-loaded (`jspdf`) on demand to preserve zero-bundle-bloat.
+- **AI Agent Tiny URL Import** (`/api/import/tiny` + `/i/<id>`): Copy an environment-aware prompt (auto-switching between `localhost` locally and your production domain) into your AI assistant; the agent posts the workflow to Putman's Tiny URL endpoint, receives a Brotli-compressed + AES-256-GCM encrypted short link, and imports it in one click.
+- **Code Endpoint Scanner**: Built-in AST route scanner for **Local Files & Folders** and **Public GitHub Repositories** (Express, FastAPI, Django, Spring Boot, and Next.js).
 
 ---
 
@@ -137,7 +138,7 @@ Putman provides a unified frontend that intelligently switches between execution
 ## 🚀 Quickstart (Local Development)
 
 ### Prerequisites
-- **Node.js**: v18.0.0 or higher
+- **Node.js**: v20.9.0 or higher (matching Next.js 16 & Docker `node:20-alpine`)
 - **npm**, **pnpm**, or **yarn**
 
 ### 1. Clone & Install
@@ -244,12 +245,16 @@ npm start
 ```
 Putman/
 ├── src/
-│   ├── app/                                  # Next.js 16 App Router pages
+│   ├── app/                                  # Next.js 16 App Router pages & API routes
+│   │   ├── api/import/tiny/route.ts          # Encrypted Tiny URL workflow import API
+│   │   ├── i/[id]/page.tsx                   # Short link workflow import page
 │   │   ├── layout.tsx                        # Root layout & ThemeProvider
 │   │   ├── page.tsx                          # Root redirect
-│   │   ├── profile/page.tsx                  # Local storage telemetry & custom code colors
+│   │   ├── profile/page.tsx                  # Storage telemetry & custom code colors
+│   │   ├── storage/page.tsx                  # Local blueprint & secret inspector
 │   │   └── workflows/
-│   │       ├── page.tsx                      # Workflow manager & workflow creation modal
+│   │       ├── page.tsx                      # Workflow manager & creation modal
+│   │       ├── import/page.tsx               # Legacy/direct workflow import route
 │   │       └── [id]/
 │   │           ├── page.tsx                  # Lean orchestrator page
 │   │           ├── report/page.tsx           # Audit report & PDF generator
@@ -257,22 +262,26 @@ Putman/
 │   ├── components/
 │   │   ├── Navbar.tsx                        # Global navigation & theme switcher
 │   │   ├── SplitPaneResizer.tsx              # Draggable split-pane resizer
-│   │   └── ApiResponseDrawer.tsx             # Postman-style inspect drawer
+│   │   ├── WorkflowImportView.tsx            # Shared workflow import preview & confirmation
+│   │   └── ApiResponseDrawer.tsx             # Inspect drawer with JSON & HTML/media preview
 │   ├── features/
 │   │   └── workflow-editor/
 │   │       ├── hooks/                        # useWorkflowEditor & useWorkflowRunner
-│   │       └── components/tabs/              # Request payload, headers, cookies & variables
+│   │       └── components/tabs/              # Request payload, headers, cookies, variables & AI import
 │   ├── services/
 │   │   └── storage/                          # Local storage blueprints & carried data stores
 │   ├── core/
 │   │   ├── engine/                           # runnerEngine, runnerClient & context binding
 │   │   └── theme/                            # 7 Theme definitions & semantic CSS tokens
 │   └── lib/
+│       ├── aiAgentImport.ts                  # Environment-aware AI prompt & import helpers
+│       ├── tinyWorkflowCodec.ts              # Brotli + AES-256-GCM Tiny URL codec
 │       ├── workflowLocalStorage.ts           # Schema validation, CRUD & MongoDB ObjectId standard
 │       └── pdfReportGenerator.ts             # Dynamic lazy-loaded PDF generator
 ├── scripts/
 │   └── benchmark-architecture.js             # Automated 6-point architecture & quality benchmark
-├── next.config.ts                            # Standalone production output configuration
+├── Dockerfile                                # Multi-stage production standalone container
+├── next.config.ts                            # Production output config (standalone outside Vercel)
 ├── package.json
 └── tsconfig.json
 ```
