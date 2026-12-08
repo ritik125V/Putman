@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import { motion } from 'framer-motion';
+import { m } from 'framer-motion';
 import {
   Sparkles,
   Play,
@@ -170,7 +170,7 @@ export function WorkflowImportView({ tinyId }: WorkflowImportViewProps) {
 
         {/* Success Preview Card */}
         {!loading && decodedWorkflow && (
-          <motion.div
+          <m.div
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             className="p-6 sm:p-8 bg-[#121214] rounded-xl border border-neutral-800 space-y-6 shadow-2xl"
@@ -275,7 +275,7 @@ export function WorkflowImportView({ tinyId }: WorkflowImportViewProps) {
                 Save &amp; Run Now
               </button>
             </div>
-          </motion.div>
+          </m.div>
         )}
 
         {/* Fallback & Prompt Copy + Tiny URL Input */}

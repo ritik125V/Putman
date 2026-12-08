@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { motion, AnimatePresence } from 'framer-motion';
+import { m, AnimatePresence } from 'framer-motion';
 import { Sparkles, Copy, Check, X, Link2 } from 'lucide-react';
 import { extractTinyReference, generateAIAgentPrompt, getCurrentOrigin } from '@/lib/aiAgentImport';
 
@@ -59,13 +59,13 @@ export function AIAgentImportModal({ isOpen, onClose }: AIAgentImportModalProps)
 
   return (
     <AnimatePresence>
-      <motion.div
+      <m.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 font-sans"
       >
-        <motion.div
+        <m.div
           initial={{ scale: 0.96, y: 8 }}
           animate={{ scale: 1, y: 0 }}
           exit={{ scale: 0.96, y: 8 }}
@@ -146,8 +146,8 @@ export function AIAgentImportModal({ isOpen, onClose }: AIAgentImportModalProps)
             </div>
             {linkError && <p className="text-[11px] text-rose-400">{linkError}</p>}
           </form>
-        </motion.div>
-      </motion.div>
+        </m.div>
+      </m.div>
     </AnimatePresence>
   );
 }

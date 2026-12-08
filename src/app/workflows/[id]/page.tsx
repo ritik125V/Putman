@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { motion, AnimatePresence } from 'framer-motion';
+import { m, AnimatePresence } from 'framer-motion';
 // import { io, Socket } from 'socket.io-client';
 import {
   ArrowLeft,
@@ -1207,6 +1207,18 @@ export default function WorkflowDetailPage() {
     return () => setHeaderState(null);
   }, [workflow, syncState, saving, isRunning]);
 
+  // Keyboard shortcut ⌘↵ / Ctrl+↵ (dispatched by the global CommandPalette) -> "Test Step Now"
+  const testStepShortcutRef = useRef({ run: handleTestSingleStep, busy: isSingleTesting });
+  testStepShortcutRef.current = { run: handleTestSingleStep, busy: isSingleTesting };
+  useEffect(() => {
+    const onTestCurrentStep = () => {
+      const { run, busy } = testStepShortcutRef.current;
+      if (!busy) run();
+    };
+    window.addEventListener('putman:test-current-step', onTestCurrentStep);
+    return () => window.removeEventListener('putman:test-current-step', onTestCurrentStep);
+  }, []);
+
   if (loading || !workflow) {
     return (
       <div className="min-h-screen bg-black text-neutral-100 flex items-center justify-center font-mono">
@@ -1251,7 +1263,7 @@ export default function WorkflowDetailPage() {
                 {isBaseUrlPopoverOpen && (
                   <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
                     <div className="fixed inset-0" onClick={() => setIsBaseUrlPopoverOpen(false)} />
-                    <motion.div
+                    <m.div
                       initial={{ opacity: 0, scale: 0.95, y: 10 }}
                       animate={{ opacity: 1, scale: 1, y: 0 }}
                       exit={{ opacity: 0, scale: 0.95, y: 10 }}
@@ -1319,7 +1331,7 @@ export default function WorkflowDetailPage() {
                           <span>Apply</span>
                         </button>
                       </div>
-                    </motion.div>
+                    </m.div>
                   </div>
                 )}
               </AnimatePresence>
@@ -1613,6 +1625,7 @@ export default function WorkflowDetailPage() {
             <button
               onClick={handleTestSingleStep}
               disabled={isSingleTesting}
+              title="Test Step Now (⌘↵ / Ctrl+↵)"
               className="inline-flex items-center justify-center gap-1.5 px-5 py-2.5 bg-[#2563eb] hover:bg-[#1d4ed8] text-white font-bold text-xs rounded-xl border-none transition-all shadow-md cursor-pointer flex-shrink-0"
             >
               {isSingleTesting ? (
@@ -1705,13 +1718,13 @@ export default function WorkflowDetailPage() {
       {/* Pre-Flight Run & Step Skipping Confirmation Modal */}
       <AnimatePresence>
         {isPreflightOpen && (
-          <motion.div
+          <m.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             className="fixed inset-0 bg-black/80 backdrop-blur-md z-50 flex items-center justify-center p-4 font-mono text-xs"
           >
-            <motion.div
+            <m.div
               initial={{ scale: 0.95, y: 15 }}
               animate={{ scale: 1, y: 0 }}
               exit={{ scale: 0.95, y: 15 }}
@@ -1794,21 +1807,21 @@ export default function WorkflowDetailPage() {
                   <Send className="w-4 h-4" /> Start Workflow Execution
                 </button>
               </div>
-            </motion.div>
-          </motion.div>
+            </m.div>
+          </m.div>
         )}
       </AnimatePresence>
 
       {/* Predefined Auth Step Helpers Modal */}
       <AnimatePresence>
         {isAuthModalOpen && (
-          <motion.div
+          <m.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             className="fixed inset-0 bg-black/80 backdrop-blur-md z-50 flex items-center justify-center p-4 font-mono text-xs"
           >
-            <motion.div
+            <m.div
               initial={{ scale: 0.95, y: 15 }}
               animate={{ scale: 1, y: 0 }}
               exit={{ scale: 0.95, y: 15 }}
@@ -2033,21 +2046,21 @@ export default function WorkflowDetailPage() {
                   Close
                 </button>
               </div>
-            </motion.div>
-          </motion.div>
+            </m.div>
+          </m.div>
         )}
       </AnimatePresence>
 
       {/* Interactive Google / OAuth Login Screen Modal */}
       <AnimatePresence>
         {isOAuthPopupOpen && (
-          <motion.div
+          <m.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             className="fixed inset-0 bg-black/85 backdrop-blur-md z-50 flex items-center justify-center p-4 font-mono text-xs"
           >
-            <motion.div
+            <m.div
               initial={{ scale: 0.95, y: 15 }}
               animate={{ scale: 1, y: 0 }}
               exit={{ scale: 0.95, y: 15 }}
@@ -2219,14 +2232,14 @@ export default function WorkflowDetailPage() {
 
                 {/* Status / Success Notification */}
                 {oauthSelectedAccount && (
-                  <motion.div
+                  <m.div
                     initial={{ opacity: 0, y: 5 }}
                     animate={{ opacity: 1, y: 0 }}
                     className="p-2.5 bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-[11px] rounded-xl font-bold flex items-center justify-center gap-2"
                   >
                     <CheckCircle2 className="w-4 h-4 text-emerald-400" />
                     <span>Selected {oauthSelectedAccount}! Credentials & Token bound to step.</span>
-                  </motion.div>
+                  </m.div>
                 )}
               </div>
 
@@ -2242,19 +2255,19 @@ export default function WorkflowDetailPage() {
                   Cancel
                 </button>
               </div>
-            </motion.div>
-          </motion.div>
+            </m.div>
+          </m.div>
         )}
 
         {/* Code Endpoint Scanner & Auto-Step Builder Modal */}
         {isScannerModalOpen && (
-          <motion.div
+          <m.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             className="fixed inset-0 bg-black/85 backdrop-blur-md z-50 flex items-center justify-center p-4 font-mono text-xs"
           >
-            <motion.div
+            <m.div
               initial={{ scale: 0.95, y: 15 }}
               animate={{ scale: 1, y: 0 }}
               exit={{ scale: 0.95, y: 15 }}
@@ -2708,8 +2721,8 @@ export default function WorkflowDetailPage() {
                   Close Scanner
                 </button>
               </div>
-            </motion.div>
-          </motion.div>
+            </m.div>
+          </m.div>
         )}
       </AnimatePresence>
     </div>

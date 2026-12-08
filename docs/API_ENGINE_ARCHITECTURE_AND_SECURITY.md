@@ -234,6 +234,14 @@ Through the Profile page Local Storage Inspector, users can:
 - Requests are handled entirely in RAM over encrypted HTTPS TLS 1.3 connections.
 - Once the HTTP response is delivered to the user's browser, the execution context is destroyed. **No request payloads, header tokens, or responses are ever logged to disk or stored in edge databases.**
 
+### HTTP Security Headers (Website)
+Configured globally in [`next.config.ts`](file:///home/ritikk/Projects/WakeUpRunner/next.config.ts) for every route:
+- **Content-Security-Policy**: `script-src 'self' 'unsafe-inline'` (plus `'unsafe-eval'` in dev only) blocks third-party script injection that could read tokens from `localStorage`; `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`, `frame-ancestors 'none'`.
+  - `connect-src` intentionally allows `http: https: ws: wss:` — required for direct localhost loopback, browser fallback execution, and the edge runner.
+  - `img-src` / `media-src` / `frame-src` allow `http: https: data: blob:` for the response media & PDF inspector; `worker-src 'self' blob:` for the inline scale-test Web Worker.
+  - HTML response previews remain in a fully sandboxed `<iframe sandbox="">`.
+- `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, restrictive `Permissions-Policy`; `X-Powered-By` disabled.
+
 ### Network Loopback Guarantees (Zero Leaks for Localhost)
 Putman provides a cryptographic and architectural guarantee:
 - Any endpoint matching `localhost`, `127.0.0.1`, or private subnets **will never transmit a single byte across the public Internet**.

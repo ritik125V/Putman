@@ -152,7 +152,7 @@ Executes high-concurrency load and scale tests against single endpoints or workf
 - Benchmark Storage: `putman_scale_benchmarks_v1`
 
 ### 📊 Capabilities & UI Design
-- **Engine**: On the website, executes via multi-threaded Web Workers (`scaleWorker.ts`) emulating realistic browser traffic with 0 external dependencies. On desktop, executes via native Rust raw OS sockets (`tauriBridge.ts` / `scale_runner.rs`) with AutoCannon-grade precision.
+- **Engine**: On the website, executes via multi-threaded Web Workers (`scaleWorker.ts`) emulating realistic browser traffic with 0 external dependencies. On desktop, executes via native Rust raw OS sockets (`tauriBridge.ts` / `scale_runner.rs`) with AutoCannon-grade precision. There is no server-side scale endpoint on the website (the legacy `/api/scale-test/run|stop` client path was removed as dead code).
 - **Environment Distinction & Notice Banner**: On the web version, a prominent notice banner directly below the header informs users that browser tests are subject to sandbox queue limits and thread scheduling, providing a direct CTA to download Putman Desktop for 100% wire-accurate load testing. The header keeps a clean layout without duplicate download buttons, reserving the `Native OS Sockets (AutoCannon Engine)` indicator strictly for desktop execution.
 - **Internal Loopback Socket Rotation**: Silently rotates Web Workers across local interfaces (`127.0.0.1`–`127.0.0.8`) to bypass the browser's 6-socket pool limit automatically without cluttering the UI with misleading sharding badges.
 - **Scrollable Configuration**: Modal dialog features a responsive scrollable container (`max-h-[85vh] overflow-y-auto`).
@@ -184,6 +184,8 @@ Maintains runtime state across execution sessions: active cookie jars, environme
 ### 📌 Role & Responsibility
 Provides exactly three streamlined onboarding mechanisms for Putman workflows:
 1. **AI Agent Tiny URL Import**: AI agents post generated workflow JSON to `/api/import/tiny` (via `POST` JSON body or `GET ?workflow=...` query), which Brotli-compresses and AES-256-GCM encrypts the payload, issuing a short clickable `/i/<id>` Tiny URL that decrypts and previews on click.
+   - **Abuse limits**: inbound payloads (POST body or `?workflow=` query) are capped at **256 KB** (HTTP `413` beyond that), and the in-memory short-ID cache evicts oldest entries beyond 1000 (same cap as the on-disk store).
+   - **Privacy note**: the codec key falls back to a public default when `PUTMAN_TINY_SECRET` is unset, so treat Tiny URLs as shareable links, not secret storage — never embed live tokens in workflows you share.
 2. **Local Files & Folders Scanner**: Scans uploaded project files/folders in the browser using AST & regex parsers.
 3. **Public Repository Scanner**: Fetches public repository trees via GitHub's unauthenticated REST API and extracts endpoints client-side without requiring GitHub account OAuth or webhooks.
 
@@ -233,6 +235,40 @@ Modular, decoupled Postman/Bruno-grade workspace ergonomics for configuring sequ
   - `CookiesTab.tsx`: Automatic cookie carryover controls (`carryCookies` / `useCookies`), response capture toggle (`captureCookies`), and interactive predecessor cookie banner (`hasPreviousCookieCapture`).
   - `BodyPayloadTab.tsx`: Code editor with one-click `Prettify JSON` / beautify validator and `Insert Example JSON` template helper.
   - `VariablesTab.tsx`: Visual rule builder for extracting JSON response properties via JSONPath into workflow runtime variables (`{{varName}}` ← `jsonPath`).
+
+### ⌨️ Command Palette & Keyboard Shortcuts
+- **Component**: `src/components/CommandPalette.tsx`, mounted once in `src/app/layout.tsx`; opened via `⌘K` / `Ctrl+K`, the Navbar "Search or run…" trigger, or the `putman:open-command-palette` window event.
+- **Commands**: workflow actions (save, run, test step, auth helpers, base URL override, endpoint scanner, export JSON, scale test, report), navigation, open any local workflow (`getLocalWorkflows`), and theme switching. Fuzzy subsequence filtering; full keyboard navigation with ARIA combobox/listbox roles.
+- **Shortcuts** (bound in the capture phase so editor smart-Enter/brace handlers never also consume them):
+  | Shortcut | Action | Mechanism |
+  | :--- | :--- | :--- |
+  | `⌘K` / `Ctrl+K` | Toggle palette | — |
+  | `⌘S` / `Ctrl+S` | Save workflow | `headerState.onSave` (same as Navbar Save) |
+  | `⌘↵` / `Ctrl+↵` | Test current step | `putman:test-current-step` event → editor `handleTestSingleStep` |
+  | `⌘⇧↵` / `Ctrl+Shift+↵` | Run whole workflow | `headerState.onRunWorkflow` (Preflight modal) |
+- **New workflow deep link**: `/workflows?new=1` (or the `putman:new-workflow` event) opens the create form on the Workflows page.
+
+### 🛰️ Execution Route Badge (Local / Edge / Desktop)
+- `src/lib/routeTelemetry.ts` passively listens to the existing `putman:route-dispatched` events from `runnerClient.ts` (no routing changes). The last event per `METHOD URL` is the route that actually produced the response, so edge → browser fallbacks are reported correctly.
+- `src/components/ExecutionRouteBadge.tsx` renders next to the status pill in `ApiResponseDrawer.tsx`: **Local** (`direct`, browser execution), **Edge** (`backend`, Putman Edge Runner), **Desktop** (`engine`, Rust core).
+- The status pill shows the raw status code (e.g. `404`) instead of the previous `"<code> OK"` label.
+
+### 🎨 Design System: Sleek, Minimal & Borderless (all 7 themes)
+- **Single source**: the "SLEEK MINIMAL LAYER" at the end of `src/app/globals.css` (must stay last) plus palette tokens in `src/core/theme/themes.ts`.
+- **Borderless everywhere**: every theme (including Orion N5 and Clean Light) renders structural borders as transparent; separation comes from surface layering (`canvas` → `surface` → `surfaceHover` → `surfaceActive`) and soft shadows on floating layers (`.shadow-2xl`). The only visible lines are **accent state indicators**: active tab underline (`border-b-2`), active step bar (`border-l-2`), and selected cards (`border-[#FF6C37]`). Dashed dropzones keep a faint dashed outline as an affordance.
+- **Typography**: UI chrome (tabs, labels, step names, menus) uses `--app-font-sans`, even where components say `font-mono`. Monospace (`--app-font-mono`) is reserved for code & data: JSON editor/viewer (`.json-code-editor`, `.request-body-container`, `.font-mono[class*=whitespace-pre]`), URL bar inputs, base URL input, `pre/code/kbd`. Both stacks use local/system fonts only (zero font downloads). `font-bold` renders at 600 for a calmer weight.
+- **One accent per theme**: the primary "Test Step Now" CTA uses `--color-accent` (Orion N5 keeps its mint CTA); "Scale Test" is a neutral secondary pill.
+- **Default theme is token-driven**: `<html data-theme="putman-dark" data-theme-type="dark">` is rendered server-side and the hard-coded-class → token mapping (`[data-theme] { ... }`) applies to every theme including Putman Dark.
+- **Palette**: softer contrast (Putman Dark text `#ececef` on `#0b0b0d`/`#131316`), neutral `textSecondary` in all dark themes (no purple/pink/yellow body text), Clean Light uses filled inputs (`#f2f3f6`) so fields stay visible without borders.
+- **Clean Light legibility**: syntax colors keep their hues (keys cyan, strings emerald, numbers orange, booleans purple, variables amber) in darker shades; the JSON editor textarea stays transparent so the colored overlay shows; editor code color falls back to the theme's primary text when the user hasn't customized it; translucent accent pills keep accent-colored text.
+- **Zero-flash themes**: an inline bootstrap script in `layout.tsx` applies the saved theme's `data-theme`, `data-theme-type` and CSS variables before first paint (variable names mirror `themeContext.tsx` — keep both in sync when adding tokens).
+- **Utilities**: `.kbd` keycaps; `.hairline-*` helpers resolve to transparent under the borderless design.
+
+### ⚡ Animation & Bundle Performance
+- **LazyMotion**: The root layout wraps the app in `src/components/MotionProvider.tsx` (`<LazyMotion strict>`); animation features (`domAnimation`) are fetched asynchronously from `src/lib/motionFeatures.ts` after first paint.
+- **Rule**: Always use the lightweight `m` component (`import { m, AnimatePresence } from 'framer-motion'`) — never `motion.*`. `strict` mode throws in development if a full `motion` component is introduced. Do not use `layout`/`drag` props without switching the feature bundle to `domMax`.
+- **Measured impact** (gzipped first-load JS, production build): ~248 KB → ~165 KB per route.
+- **Hydration rule**: Never read `localStorage` during render; gate localStorage-derived render data behind a post-mount flag (see `isMounted` in `src/app/storage/page.tsx`).
 
 ---
 

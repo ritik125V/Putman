@@ -1,6 +1,9 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import { Navbar } from '@/components/Navbar';
+import { MotionProvider } from '@/components/MotionProvider';
+import { CommandPalette } from '@/components/CommandPalette';
+import { THEME_CATALOG } from '@/core/theme/themes';
 import { ThemeProvider } from '@/core/theme/themeContext';
 import { WorkflowHeaderProvider } from '@/core/workflowHeaderContext';
 
@@ -100,18 +103,46 @@ export const metadata: Metadata = {
   manifest: '/manifest.json',
 };
 
+/**
+ * Zero-flash theme bootstrap: applies the saved theme's data attributes & CSS variables
+ * before first paint (ThemeProvider otherwise applies them only after hydration).
+ * Variable names mirror src/core/theme/themeContext.tsx.
+ */
+const THEME_VAR_MAP: Record<string, string> = {
+  canvas: '--color-canvas', surface: '--color-surface', surfaceHover: '--color-surface-hover',
+  surfaceActive: '--color-surface-active', input: '--color-input', textPrimary: '--color-text-primary',
+  textSecondary: '--color-text-secondary', textMuted: '--color-text-muted', borderSubtle: '--color-border-subtle',
+  borderProminent: '--color-border-prominent', accent: '--color-accent', accentContrast: '--color-accent-contrast',
+  accentHighlight: '--color-accent-highlight', badgeBg: '--color-badge-bg', badgeText: '--color-badge-text',
+  methodGet: '--color-method-get', methodPost: '--color-method-post', methodPut: '--color-method-put',
+  methodDelete: '--color-method-delete', methodPatch: '--color-method-patch',
+};
+const themeBootstrapData = Object.fromEntries(
+  Object.values(THEME_CATALOG).map((t) => [
+    t.id,
+    { type: t.type, vars: Object.fromEntries(Object.entries(t.colors).map(([k, v]) => [THEME_VAR_MAP[k], v])) },
+  ])
+);
+const themeBootstrapScript = `(function(){try{var T=${JSON.stringify(themeBootstrapData).replace(/</g, '\\u003c')};var id=localStorage.getItem('putman_active_theme');var t=id&&T[id];if(!t)return;var r=document.documentElement;r.setAttribute('data-theme',id);r.setAttribute('data-theme-type',t.type);for(var k in t.vars){if(k!=='undefined')r.style.setProperty(k,t.vars[k]);}var c=localStorage.getItem('putman_editor_text_color');if(t.type==='light'&&(!c||c.toLowerCase()==='#f8fafc'))c=t.vars['--color-text-primary'];if(c)r.style.setProperty('--editor-code-color',c);}catch(e){}})();`;
+
 export default function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className="h-full antialiased" suppressHydrationWarning>
+    <html lang="en" data-theme="putman-dark" data-theme-type="dark" className="h-full antialiased" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeBootstrapScript }} />
+      </head>
       <body className="min-h-full flex flex-col selection:bg-[#f5f0e8] selection:text-black font-sans antialiased transition-colors duration-200" style={{ backgroundColor: 'var(--color-canvas, #09090b)', color: 'var(--color-text-primary, #f5f0e8)' }}>
         <ThemeProvider>
           <WorkflowHeaderProvider>
-            <Navbar />
-            <main className="flex-1 w-full">{children}</main>
+            <MotionProvider>
+              <Navbar />
+              <main className="flex-1 w-full">{children}</main>
+              <CommandPalette />
+            </MotionProvider>
           </WorkflowHeaderProvider>
         </ThemeProvider>
       </body>

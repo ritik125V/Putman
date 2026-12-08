@@ -5,6 +5,16 @@ import {
   resolveTinyWorkflowEntry,
 } from '@/lib/tinyWorkflowCodec';
 
+/** Upper bound for inbound workflow payloads (JSON body or query string). */
+const MAX_WORKFLOW_PAYLOAD_BYTES = 256 * 1024;
+
+function payloadTooLarge() {
+  return NextResponse.json(
+    { success: false, error: `Workflow payload exceeds ${MAX_WORKFLOW_PAYLOAD_BYTES / 1024} KB limit.` },
+    { status: 413 }
+  );
+}
+
 function resolveRequestOrigin(req: NextRequest): string {
   const forwardedHost = req.headers.get('x-forwarded-host');
   const forwardedProto = req.headers.get('x-forwarded-proto') || 'https';
@@ -47,7 +57,11 @@ function buildTinyResponse(req: NextRequest, workflowPayload: any) {
  */
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
+    const declaredLength = Number(req.headers.get('content-length') || 0);
+    if (declaredLength > MAX_WORKFLOW_PAYLOAD_BYTES) return payloadTooLarge();
+    const rawBody = await req.text();
+    if (Buffer.byteLength(rawBody, 'utf8') > MAX_WORKFLOW_PAYLOAD_BYTES) return payloadTooLarge();
+    const body = JSON.parse(rawBody);
     return buildTinyResponse(req, body);
   } catch (err: any) {
     return NextResponse.json(
@@ -72,6 +86,7 @@ export async function GET(req: NextRequest) {
     const inboundQueryWorkflow = searchParams.get('workflow') || searchParams.get('data');
 
     if (inboundQueryWorkflow) {
+      if (inboundQueryWorkflow.length > MAX_WORKFLOW_PAYLOAD_BYTES) return payloadTooLarge();
       const parsed = parseWorkflowQueryString(inboundQueryWorkflow);
       return buildTinyResponse(req, parsed);
     }

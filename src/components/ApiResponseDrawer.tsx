@@ -23,6 +23,7 @@ import {
   Eye,
 } from 'lucide-react';
 import { JsonColorViewer } from '@/components/JsonColorViewer';
+import { ExecutionRouteBadge } from '@/components/ExecutionRouteBadge';
 
 export interface IApiResponseData {
   stepId?: string;
@@ -338,8 +339,12 @@ export function ApiResponseDrawer({
                     : 'bg-rose-600 text-white font-bold'
                 }`}
               >
-                {result.status === 'skipped' ? 'SKIPPED' : result.statusCode ? `${result.statusCode} OK` : 'ERR'}
+                {result.status === 'skipped' ? 'SKIPPED' : result.statusCode ? `${result.statusCode}` : 'ERR'}
               </span>
+
+              {result.status !== 'skipped' && (
+                <ExecutionRouteBadge method={result.method} url={result.url} refreshKey={result.timestamp} />
+              )}
 
               <span className="text-neutral-400 font-bold">•</span>
               <span className="text-neutral-300 font-mono text-xs">{latencyFormatted}</span>

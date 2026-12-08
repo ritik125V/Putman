@@ -85,6 +85,11 @@ Most API clients require cloud accounts, force workspace sync onto vendor server
 - Two-tier decoupled `localStorage`: sanitized shareable blueprints (`wakeup_local_workflows_v1`) separated from carried runtime secrets/cookies (`wakeup_local_api_data_v1`), with JSON backup/restore.
 - Lazy-loaded `jsPDF` executive run report generation on demand.
 
+### 8. Keyboard-First Workflow
+- **Command palette** (`⌘K` / `Ctrl+K`): jump to any workflow, run actions, open tools, or switch themes.
+- `⌘S` save · `⌘↵` test current step · `⌘⇧↵` run the whole workflow (use `Ctrl` on Windows/Linux).
+- Every response shows where it executed: **Local** (direct from your browser), **Edge** (stateless relay), or **Desktop** (native Rust engine).
+
 ---
 
 ## Execution Architecture

@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { motion, AnimatePresence } from 'framer-motion';
+import { m, AnimatePresence } from 'framer-motion';
 import {
   Activity,
   User as UserIcon,
@@ -23,11 +23,13 @@ import {
   Play,
   Database,
   Zap,
+  Search,
 } from 'lucide-react';
 import Image from 'next/image';
 import { UserData } from '@/lib/api';
 import { exportLocalWorkflowsJSON } from '@/lib/workflowLocalStorage';
 import { useWorkflowHeader } from '@/core/workflowHeaderContext';
+import { OPEN_COMMAND_PALETTE_EVENT, modKeyLabel } from '@/components/CommandPalette';
 import PutmanLogo from '@/components/PutmanLogo';
 import { AIAgentImportModal } from '@/features/workflow-editor/components/AIAgentImportModal';
 
@@ -37,6 +39,8 @@ export function Navbar() {
   const { headerState } = useWorkflowHeader();
   const [localUser, setLocalUser] = useState<UserData | null>(null);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [modKey, setModKey] = useState('Ctrl');
+  useEffect(() => setModKey(modKeyLabel()), []);
   const [isAiImportModalOpen, setIsAiImportModalOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -129,7 +133,7 @@ export function Navbar() {
               {isMenuOpen && (
                 <>
                   <div className="fixed inset-0 z-30" onClick={() => setIsMenuOpen(false)} />
-                  <motion.div
+                  <m.div
                     initial={{ opacity: 0, y: 4, scale: 0.95 }}
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={{ opacity: 0, y: 4, scale: 0.95 }}
@@ -329,7 +333,7 @@ export function Navbar() {
                         <span className="text-xs font-medium">Themes & Settings</span>
                       </button>
                     </div>
-                  </motion.div>
+                  </m.div>
                 </>
               )}
             </AnimatePresence>
@@ -370,8 +374,22 @@ export function Navbar() {
           )}
         </div>
 
-        {/* Right Side: Save (icon-only), Run Workflow, and User Profile Pill */}
+        {/* Right Side: Command Palette, Save (icon-only), Run Workflow, and User Profile Pill */}
         <div className="flex items-center gap-2 shrink-0">
+          {/* Command Palette Trigger (⌘K / Ctrl+K) */}
+          <button
+            type="button"
+            onClick={() => window.dispatchEvent(new CustomEvent(OPEN_COMMAND_PALETTE_EVENT))}
+            className="hidden sm:flex items-center gap-2 pl-2.5 pr-1.5 py-1 rounded-lg border-none cursor-pointer transition-colors hairline-ring text-neutral-400 hover:text-white"
+            style={{ backgroundColor: 'var(--color-input, #161619)' }}
+            title="Command palette"
+            aria-label="Open command palette"
+          >
+            <Search className="w-3.5 h-3.5 shrink-0" />
+            <span className="text-xs">Search or run…</span>
+            <kbd className="kbd">{modKey} K</kbd>
+          </button>
+
           {/* Workflow Actions (Save icon-only & Run Workflow in Header) */}
           {isWorkflowEditor && headerState && (
             <div className="flex items-center gap-1.5">
@@ -386,7 +404,7 @@ export function Navbar() {
                     ? 'Auto-saving...'
                     : headerState.syncState === 'saved'
                     ? 'Saved'
-                    : 'Save Workflow (Auto-saves 5s after editing)'
+                    : 'Save Workflow (⌘S / Ctrl+S · auto-saves 5s after editing)'
                 }
                 aria-label="Save Workflow"
               >
@@ -405,7 +423,7 @@ export function Navbar() {
                 onClick={headerState.onRunWorkflow}
                 disabled={headerState.isRunning}
                 className="inline-flex items-center gap-1.5 px-3 py-1 bg-[#FF6C37] hover:bg-[#FF8A5C] text-white font-bold text-xs rounded-lg border-none transition-all shadow-sm cursor-pointer shrink-0"
-                title="Run all workflow steps sequentially"
+                title="Run all workflow steps sequentially (⌘⇧↵ / Ctrl+Shift+↵)"
               >
                 {headerState.isRunning ? (
                   <RefreshCw className="w-3 h-3 animate-spin shrink-0 text-white" />

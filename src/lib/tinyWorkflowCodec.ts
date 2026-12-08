@@ -15,6 +15,17 @@ interface StoredTinyEntry {
 
 const memoryStore = new Map<string, StoredTinyEntry>();
 
+/** Inserts into the in-memory cache and evicts the oldest entries beyond MAX_STORED_ENTRIES. */
+function rememberEntry(id: string, entry: StoredTinyEntry): void {
+  memoryStore.delete(id);
+  memoryStore.set(id, entry);
+  while (memoryStore.size > MAX_STORED_ENTRIES) {
+    const oldestId = memoryStore.keys().next().value;
+    if (oldestId === undefined) break;
+    memoryStore.delete(oldestId);
+  }
+}
+
 function getEncryptionKey(): Buffer {
   const secret =
     process.env.PUTMAN_TINY_SECRET ||
@@ -166,7 +177,7 @@ export function createTinyWorkflowEntry(workflowInput: any): {
   const id = generateShortId(8);
   const entry: StoredTinyEntry = { token, createdAt: Date.now() };
 
-  memoryStore.set(id, entry);
+  rememberEntry(id, entry);
 
   const diskStore = loadStoreFromDisk();
   diskStore[id] = entry;
@@ -196,7 +207,7 @@ export function resolveTinyWorkflowEntry(params: { id?: string | null; token?: s
     const diskStore = loadStoreFromDisk();
     if (diskStore[id]) {
       entry = diskStore[id];
-      memoryStore.set(id, entry);
+      rememberEntry(id, entry);
     }
   }
 

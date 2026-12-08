@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
-import { motion, AnimatePresence } from 'framer-motion';
+import { m, AnimatePresence } from 'framer-motion';
 import {
   HardDrive,
   Layers,
@@ -58,6 +58,10 @@ export default function StorageAnalyticsPage() {
 
   // Hidden/Revealed Eye state for Table values
   const [revealedValues, setRevealedValues] = useState<Record<string, boolean>>({});
+
+  // Gate localStorage-derived render data until after hydration (server has no localStorage)
+  const [isMounted, setIsMounted] = useState(false);
+  useEffect(() => setIsMounted(true), []);
 
   const loadAllStorageData = () => {
     setDecoupledWorkflows(getDecoupledWorkflows());
@@ -328,7 +332,7 @@ export default function StorageAnalyticsPage() {
   // TAB 3 DATA: All things present in LocalStorage other than APIs
   // =========================================================================
   const extraStorageItems = useMemo(() => {
-    if (typeof window === 'undefined') return [];
+    if (!isMounted) return [];
     const items: {
       key: string;
       description: string;
@@ -389,7 +393,7 @@ export default function StorageAnalyticsPage() {
         item.description.toLowerCase().includes(q) ||
         item.preview.toLowerCase().includes(q)
     );
-  }, [rawStorageItems, searchQuery]);
+  }, [isMounted, rawStorageItems, searchQuery]);
 
   const getMethodBadgeClass = (method: string) => {
     switch (method.toUpperCase()) {
@@ -464,7 +468,7 @@ export default function StorageAnalyticsPage() {
         {/* Feedback Alert - Zero Borders */}
         <AnimatePresence>
           {feedbackMsg && (
-            <motion.div
+            <m.div
               initial={{ opacity: 0, y: -4 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -4 }}
@@ -480,7 +484,7 @@ export default function StorageAnalyticsPage() {
                 <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
               )}
               <span>{feedbackMsg.text}</span>
-            </motion.div>
+            </m.div>
           )}
         </AnimatePresence>
 

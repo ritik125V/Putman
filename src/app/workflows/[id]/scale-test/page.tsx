@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef, useMemo, startTransition } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
-import { motion, AnimatePresence } from 'framer-motion';
+import { m, AnimatePresence } from 'framer-motion';
 import {
   ArrowLeft,
   Play,
@@ -347,7 +347,6 @@ export default function ScaleTestPage() {
 
   // Execution Engine: Browser Web Workers for high-concurrency client simulation
   const [engineMode, setEngineMode] = useState<'native' | 'browser'>('browser');
-  const activeTestIdRef = useRef<string | null>(null);
 
   // Configuration Pop-up State
   const [isConfigModalOpen, setIsConfigModalOpen] = useState<boolean>(false);
@@ -469,15 +468,6 @@ export default function ScaleTestPage() {
   useEffect(() => {
     return () => {
       isRunningRef.current = false;
-      if (activeTestIdRef.current) {
-        const tid = activeTestIdRef.current;
-        activeTestIdRef.current = null;
-        fetch('/api/scale-test/stop', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ testId: tid }),
-        }).catch(() => {});
-      }
       if (workerRef.current) {
         try {
           workerRef.current.worker.postMessage({ type: 'STOP' });
@@ -705,121 +695,6 @@ export default function ScaleTestPage() {
       } catch (tauriErr: any) {
         console.warn('Tauri native scale benchmark failed, falling back:', tauriErr);
       }
-    }
-
-    // 1. High-Performance Native Server Engine (AutoCannon / Node OS Sockets - 26,000+ RPS)
-    if (engineMode === 'native') {
-      const abortController = new AbortController();
-      abortControllerRef.current = abortController;
-
-      try {
-        const res = await fetch('/api/scale-test/run', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            step: activeStep,
-            concurrency,
-            testMode,
-            durationSeconds,
-            totalRequestLimit,
-            timeoutMs,
-          }),
-          signal: abortController.signal,
-        });
-
-        if (!res.ok) {
-          const errJson = await res.json().catch(() => ({}));
-          throw new Error(errJson.error || `HTTP ${res.status}: Failed to start native scale test`);
-        }
-
-        const testId = res.headers.get('X-Scale-Test-Id');
-        if (testId) activeTestIdRef.current = testId;
-
-        if (!res.body) {
-          throw new Error('No stream received from native runner endpoint');
-        }
-
-        const reader = res.body.getReader();
-        const decoder = new TextDecoder();
-        let streamBuffer = '';
-
-        while (isRunningRef.current) {
-          const { done, value } = await reader.read();
-          if (done) break;
-
-          streamBuffer += decoder.decode(value, { stream: true });
-          const events = streamBuffer.split('\n\n');
-          streamBuffer = events.pop() || '';
-
-          for (const rawEvent of events) {
-            if (!rawEvent.trim()) continue;
-
-            let eventType = 'message';
-            let eventData = '';
-
-            const lines = rawEvent.split('\n');
-            for (const line of lines) {
-              if (line.startsWith('event: ')) {
-                eventType = line.slice(7).trim();
-              } else if (line.startsWith('data: ')) {
-                eventData = line.slice(6).trim();
-              }
-            }
-
-            if (!eventData) continue;
-
-            try {
-              const payload = JSON.parse(eventData);
-
-              if (eventType === 'tick') {
-                startTransition(() => {
-                  setSummary(payload.summary);
-                  setElapsedMs(payload.elapsedMs);
-                  elapsedMsRef.current = payload.elapsedMs;
-
-                  // 1Hz decoupled graph render to preserve 100% CPU for raw socket throughput
-                  if (payload.newBucketSample) {
-                    setGraphPoints(payload.graphPoints);
-                    setStreamRecords(payload.streamRecords);
-                    timeBucketsRef.current.push(payload.newBucketSample);
-                    setTimeSeriesBuckets([...timeBucketsRef.current]);
-                  }
-                });
-              } else if (eventType === 'done') {
-                setSummary(payload.summary);
-                setGraphPoints(payload.graphPoints);
-                setStreamRecords(payload.streamRecords);
-                setElapsedMs(payload.elapsedMs);
-                elapsedMsRef.current = payload.elapsedMs;
-                setIsRunning(false);
-                isRunningRef.current = false;
-                activeTestIdRef.current = null;
-                return;
-              } else if (eventType === 'error') {
-                alert(`Native Runner Error: ${payload.message || 'Execution error'}`);
-                setIsRunning(false);
-                isRunningRef.current = false;
-                activeTestIdRef.current = null;
-                return;
-              }
-            } catch (pErr) {
-              console.warn('Failed to parse SSE payload:', pErr);
-            }
-          }
-        }
-      } catch (err: any) {
-        if (err.name === 'AbortError') {
-          // Normal stop triggered by user
-        } else {
-          console.error('Native scale test error:', err);
-          alert(`Scale Test Error: ${err.message || 'Unknown error'}`);
-        }
-      } finally {
-        setIsRunning(false);
-        isRunningRef.current = false;
-        activeTestIdRef.current = null;
-      }
-      return;
     }
 
     // 2. Dedicated Web Worker Execution Engine (Isolated OS thread, immune to tab throttling & UI lag)
@@ -1121,16 +996,6 @@ export default function ScaleTestPage() {
     if (isDesktop) {
       cancelTauriScaleBenchmark().catch(() => {});
       return;
-    }
-
-    if (activeTestIdRef.current) {
-      const tid = activeTestIdRef.current;
-      activeTestIdRef.current = null;
-      fetch('/api/scale-test/stop', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ testId: tid }),
-      }).catch(() => {});
     }
 
     if (workerRef.current) {
@@ -2249,7 +2114,7 @@ export default function ScaleTestPage() {
       <AnimatePresence>
         {isConfigModalOpen && (
           <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-            <motion.div
+            <m.div
               initial={{ opacity: 0, scale: 0.95, y: 10 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 10 }}
@@ -2457,7 +2322,7 @@ export default function ScaleTestPage() {
               >
                 Apply Configuration
               </button>
-            </motion.div>
+            </m.div>
           </div>
         )}
       </AnimatePresence>

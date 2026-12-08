@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { motion, AnimatePresence } from 'framer-motion';
+import { m, AnimatePresence } from 'framer-motion';
 import {
   Plus,
   Play,
@@ -35,6 +35,17 @@ export default function WorkflowsPage() {
   const [newFlowName, setNewFlowName] = useState<string>('');
   const [newFlowDesc, setNewFlowDesc] = useState<string>('');
   const [showAIModal, setShowAIModal] = useState<boolean>(false);
+
+  // Command palette "New workflow" deep link: /workflows?new=1 opens the create form
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('new') === '1') {
+      setIsCreating(true);
+      window.history.replaceState(null, '', '/workflows');
+    }
+    const openCreate = () => setIsCreating(true);
+    window.addEventListener('putman:new-workflow', openCreate);
+    return () => window.removeEventListener('putman:new-workflow', openCreate);
+  }, []);
   // const [isSyncing, setIsSyncing] = useState<boolean>(false);
   // const [syncedCount, setSyncedCount] = useState<number | null>(null);
   // const [showSyncBanner, setShowSyncBanner] = useState<boolean>(false);
@@ -271,13 +282,13 @@ export default function WorkflowsPage() {
         {/* Create Workflow Modal */}
         <AnimatePresence>
           {isCreating && (
-            <motion.div
+            <m.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 font-sans"
             >
-              <motion.div
+              <m.div
                 initial={{ scale: 0.96, y: 8 }}
                 animate={{ scale: 1, y: 0 }}
                 exit={{ scale: 0.96, y: 8 }}
@@ -333,8 +344,8 @@ export default function WorkflowsPage() {
                     </button>
                   </div>
                 </form>
-              </motion.div>
-            </motion.div>
+              </m.div>
+            </m.div>
           )}
         </AnimatePresence>
 

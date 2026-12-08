@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { motion, AnimatePresence } from 'framer-motion';
+import { m, AnimatePresence } from 'framer-motion';
 // import { io, Socket } from 'socket.io-client';
 import {
   ArrowLeft,
@@ -299,7 +299,7 @@ export default function WorkflowReportPage() {
           </div>
 
           <div className="w-full h-2.5 bg-[#1a1a1e] rounded-full overflow-hidden border-none">
-            <motion.div
+            <m.div
               initial={{ width: 0 }}
               animate={{ width: `${Math.min(progressPercentage, 100)}%` }}
               transition={{ ease: 'easeOut', duration: 0.3 }}

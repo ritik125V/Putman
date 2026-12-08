@@ -88,7 +88,12 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     root.style.setProperty('--color-method-patch', colors.methodPatch);
 
     // Apply Request & Response Editor Code text color
-    root.style.setProperty('--editor-code-color', editorTextColor);
+    // (the default off-white would be invisible on light themes, so fall back to the theme's primary text)
+    const usesDefaultCodeColor = editorTextColor.toLowerCase() === DEFAULT_EDITOR_TEXT_COLOR;
+    root.style.setProperty(
+      '--editor-code-color',
+      activeTheme.type === 'light' && usesDefaultCodeColor ? colors.textPrimary : editorTextColor
+    );
   }, [themeId, activeTheme, editorTextColor, mounted]);
 
   const handleSetTheme = (newId: string) => {
