@@ -1,5 +1,12 @@
 import { Suspense } from 'react';
+import type { Metadata } from 'next';
 import { WorkflowImportView } from '@/components/WorkflowImportView';
+
+// Tiny import links carry encrypted, per-user workflows: never index them.
+export const metadata: Metadata = {
+  title: 'Import workflow',
+  robots: { index: false, follow: false },
+};
 
 export default async function TinyImportPage({
   params,

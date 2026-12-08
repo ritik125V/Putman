@@ -19,11 +19,11 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   metadataBase: new URL(APP_URL),
   title: {
-    default: 'Putman | Open Source API Workflow & Journey Runner',
+    default: 'Putman: Open-Source, Local-First API Workflow Runner',
     template: '%s | Putman',
   },
   description:
-    'The lightweight, local-first API workflow runner. Chain sequential HTTP requests, extract dynamic variables via JSONPath, and test multi-step backend journeys with zero cloud lock-in.',
+    'Chain API requests, pass tokens between steps and carry cookies automatically. Open source, no account, runs in your browser.',
   applicationName: 'Putman',
   keywords: [
     'API workflow runner',
@@ -42,7 +42,7 @@ export const metadata: Metadata = {
     'offline first developer tool',
     'browser API runner',
   ],
-  authors: [{ name: 'Putman Core Team' }],
+  authors: [{ name: 'Putman', url: 'https://github.com/ritik125V/Putman' }],
   creator: 'Putman',
   publisher: 'Putman',
   category: 'developer tools',
@@ -51,6 +51,8 @@ export const metadata: Metadata = {
     address: false,
     telephone: false,
   },
+  // Home canonical. Indexable sub-routes (/workflows, /version) override it;
+  // the rest are noindex or disallowed in robots.ts.
   alternates: {
     canonical: '/',
   },
@@ -71,27 +73,26 @@ export const metadata: Metadata = {
     type: 'website',
     locale: 'en_US',
     url: '/',
-    siteName: 'Putman API Workflow Runner',
-    title: 'Putman | Open Source API Workflow & Journey Runner',
+    siteName: 'Putman',
+    title: 'Putman: API flows, chained.',
     description:
-      'The lightweight, local-first API workflow runner. Chain sequential HTTP requests, extract dynamic variables, and test multi-step backend journeys with zero setup.',
+      'Chain API requests, pass tokens between steps and carry cookies automatically. Open source, no account, runs in your browser.',
     images: [
       {
         url: '/og-image.png',
         width: 1200,
         height: 630,
-        alt: 'Putman - Open Source API Workflow Runner',
+        alt: 'Putman: the local-first API workflow runner',
         type: 'image/png',
       },
     ],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Putman | Open Source API Workflow & Journey Runner',
+    title: 'Putman: API flows, chained.',
     description:
-      'Chain sequential HTTP requests, extract dynamic variables via JSONPath, and validate backend journeys in your browser.',
+      'Chain API requests, pass tokens between steps and carry cookies automatically. Open source, no account, runs in your browser.',
     images: ['/og-image.png'],
-    creator: '@putman_dev',
   },
   icons: {
     icon: [

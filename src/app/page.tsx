@@ -4,19 +4,31 @@ import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import PutmanLogo from '@/components/PutmanLogo';
-import {
-  ArrowRight,
-  Play,
-  Layers,
-  Key,
-  Cookie,
-  ShieldCheck,
-  CheckCircle2,
-  Download,
-} from 'lucide-react';
+import { ArrowRight, ArrowUpRight } from 'lucide-react';
 import { getLocalWorkflows } from '@/lib/workflowLocalStorage';
+import { geistSans, geistMono } from './fonts';
 
 export const PUTMAN_STARTED_KEY = 'putman_has_started';
+
+const GITHUB_URL = 'https://github.com/ritik125V/Putman';
+const EDGE_RUNNER_URL = 'https://github.com/ritik125V/putman-edge-runner';
+
+function GithubMark({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" className={className}>
+      <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z" />
+    </svg>
+  );
+}
+
+const FEATURES: { tag: string; body: React.ReactNode }[] = [
+  { tag: 'chain', body: 'Run dependent requests in sequence.' },
+  { tag: 'extract', body: <>Reuse <code>{'{{token}}'}</code> in any later step.</> },
+  { tag: 'cookies', body: 'Session cookies carry over on their own.' },
+  { tag: 'localhost', body: 'Hit local APIs directly. No agent.' },
+  { tag: 'load', body: 'Load test with latency percentiles.' },
+  { tag: 'private', body: 'No account. Data stays in your browser.' },
+];
 
 export default function LandingPage() {
   const router = useRouter();
@@ -51,8 +63,11 @@ export default function LandingPage() {
     name: 'Putman',
     url: process.env.NEXT_PUBLIC_APP_URL || 'https://putman.r8r.in',
     description:
-      'The lightweight, local-first API workflow runner. Chain sequential HTTP requests, extract dynamic variables via JSONPath, and validate multi-step backend journeys with zero cloud lock-in.',
+      'Chain API requests, pass tokens between steps and carry cookies automatically. Open source, no account, runs in your browser.',
     applicationCategory: 'DeveloperApplication',
+    isAccessibleForFree: true,
+    license: 'https://opensource.org/licenses/MIT',
+    sameAs: [GITHUB_URL],
     operatingSystem: 'Any (Web Browser)',
     offers: {
       '@type': 'Offer',
@@ -71,198 +86,159 @@ export default function LandingPage() {
       '@type': 'Organization',
       name: 'Putman',
       url: process.env.NEXT_PUBLIC_APP_URL || 'https://putman.r8r.in',
+      sameAs: [GITHUB_URL],
     },
   };
 
   return (
     <div
-      className="min-h-screen flex flex-col justify-between font-sans selection:bg-[#FF6C37] selection:text-white"
+      className={`${geistSans.variable} ${geistMono.variable} landing min-h-screen flex flex-col selection:bg-[#FF6C37] selection:text-white`}
       style={{
         backgroundColor: 'var(--color-canvas, #09090b)',
         color: 'var(--color-text-primary, #f5f0e8)',
+        fontFamily: 'var(--font-geist-sans), var(--app-font-sans)',
       }}
     >
-      {/* Search Engine Crawler Structured Data (JSON-LD) */}
+      <style>{`
+        .landing code, .landing .mono { font-family: var(--font-geist-mono), var(--app-font-mono); }
+        .landing p code { font-size: 0.9em; color: #FF8A5C; }
+      `}</style>
+
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
 
-      {/* Top Ambient Light Glow */}
+      {/* Single soft glow */}
       <div
-        className="fixed top-0 left-1/2 -translate-x-1/2 w-full max-w-4xl h-72 pointer-events-none -z-0 opacity-30 blur-3xl"
-        style={{
-          background: 'radial-gradient(circle at 50% 0%, #FF6C37 0%, rgba(9, 9, 11, 0) 70%)',
-        }}
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 h-[420px]"
+        style={{ background: 'radial-gradient(ellipse 40% 55% at 50% 0%, rgba(255,108,55,0.10), transparent 70%)' }}
       />
 
-      {/* Minimal Header */}
-      <header className="relative z-10 w-full max-w-5xl mx-auto px-6 py-6 flex items-center justify-between">
-        <PutmanLogo size={32} showText={true} />
-
-        <div className="flex items-center gap-3">
+      {/* Header */}
+      <header className="relative z-10 w-full max-w-5xl mx-auto px-6 h-16 flex items-center justify-between">
+        <PutmanLogo size={26} showText={true} />
+        <nav className="flex items-center gap-1 text-[13px]">
+          <a
+            href={GITHUB_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="GitHub"
+            className="inline-flex items-center justify-center w-9 h-9 text-neutral-500 hover:text-white rounded-lg transition-colors"
+          >
+            <GithubMark className="w-[18px] h-[18px]" />
+          </a>
           {!isDesktopApp && (
             <Link
               href="/version"
               title="Putman Desktop for Windows & Linux"
-              className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-neutral-400 hover:text-white rounded-xl transition-colors touch-press"
+              className="hidden sm:inline-flex items-center px-3 h-9 text-neutral-500 hover:text-white rounded-lg transition-colors"
             >
-              <Download className="w-3.5 h-3.5" />
-              <span>Download App</span>
+              Desktop
             </Link>
           )}
           <button
             type="button"
             onClick={handleContinueWork}
-            className="inline-flex items-center gap-2 px-4 py-2 bg-[#1a1a1e] hover:bg-[#242429] text-xs font-semibold text-neutral-200 hover:text-white rounded-xl transition-all cursor-pointer border-none touch-press"
+            className="ml-1 inline-flex items-center h-9 px-3.5 bg-white/[0.06] hover:bg-white/[0.1] text-neutral-100 font-medium rounded-lg transition-colors cursor-pointer border-none touch-press"
           >
-            {hasPreviousWork ? (
-              <>
-                <Play className="w-3.5 h-3.5 text-[#FF6C37] fill-current" />
-                <span>Continue Work</span>
-              </>
-            ) : (
-              <>
-                <span>Launch Workspace</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </>
-            )}
+            {hasPreviousWork ? 'Continue' : 'Open app'}
           </button>
-        </div>
+        </nav>
       </header>
 
-      {/* Hero Section */}
-      <main className="relative z-10 w-full max-w-3xl mx-auto px-6 py-8 sm:py-16 flex flex-col items-center text-center space-y-8 my-auto">
-        {/* Minimal Pill */}
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FF6C37]/10 text-[#FF8A5C] text-xs font-semibold">
-          <span className="w-1.5 h-1.5 rounded-full bg-[#FF6C37] animate-pulse" />
-          <span>Local-First • Zero Login • Open Source</span>
-        </div>
-
-        {/* Hero Title */}
-        <h1 className="text-4xl sm:text-6xl md:text-7xl font-extrabold tracking-tight text-white leading-[1.1]">
-          Sequential API Workflows,{' '}
-          <span className="text-[#FF6C37]">Simplified.</span>
-        </h1>
-
-        {/* Concise Value Proposition */}
-        <p className="text-sm sm:text-base md:text-lg text-neutral-400 max-w-xl leading-relaxed">
-          Putman is a lightweight, local-first API runner designed to orchestrate chained HTTP requests,
-          dynamically capture authentication tokens, and validate multi-step backend journeys without cloud overhead.
-        </p>
-
-        {/* Primary Action Button (Continue Work / Start) */}
-        <div className="flex flex-col items-center gap-3 pt-2">
-          <button
-            type="button"
-            onClick={handleContinueWork}
-            className="inline-flex items-center gap-3 px-8 py-4 bg-[#FF6C37] hover:bg-[#FF8A5C] text-white font-bold text-base sm:text-lg rounded-2xl transition-all shadow-xl shadow-[#FF6C37]/25 hover:shadow-[#FF6C37]/40 cursor-pointer touch-press"
-          >
-            {hasPreviousWork ? (
-              <>
-                <Play className="w-4 h-4 fill-current text-white" />
-                <span>Continue Work</span>
-                {workflowCount > 0 && (
-                  <span className="px-2 py-0.5 bg-black/25 text-white/90 text-xs rounded-full font-mono font-medium">
-                    {workflowCount} {workflowCount === 1 ? 'workflow' : 'workflows'}
-                  </span>
-                )}
-                <ArrowRight className="w-4 h-4 ml-0.5" />
-              </>
-            ) : (
-              <>
-                <span>Start Building Workflows</span>
-                <ArrowRight className="w-5 h-5" />
-              </>
-            )}
-          </button>
-
-          <span className="text-xs text-neutral-500 font-mono flex items-center gap-1.5">
-            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-            <span>Direct browser execution • No signup required</span>
+      <main className="relative z-10 w-full max-w-5xl mx-auto px-6 flex-1 flex flex-col items-center">
+        {/* Hero */}
+        <section className="pt-20 sm:pt-28 flex flex-col items-center text-center">
+          <span className="mono text-[12px] text-neutral-500 tracking-wide">
+            open source · MIT · no account
           </span>
 
-          {!isDesktopApp && (
-            <Link
-              href="/version"
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-neutral-400 hover:text-[#FF8A5C] transition-colors"
+          <h1 className="mt-6 text-[42px] sm:text-6xl md:text-[68px] font-medium tracking-[-0.05em] leading-[1.02] text-white">
+            API flows, chained.
+          </h1>
+
+          <p className="mt-5 text-base sm:text-[17px] text-neutral-500 max-w-md leading-relaxed">
+            Chain requests, pass tokens, carry cookies.
+            <br className="hidden sm:block" /> Runs in your browser. Stays on your machine.
+          </p>
+
+          <div className="mt-9 flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleContinueWork}
+              className="inline-flex items-center gap-2 h-10 px-4 bg-[#FF6C37] hover:bg-[#FF7D4D] text-white font-medium text-[14px] rounded-lg transition-colors cursor-pointer border-none touch-press"
             >
-              <Download className="w-3.5 h-3.5" />
-              <span>Download Putman Desktop for Windows &amp; Linux</span>
-              <ArrowRight className="w-3 h-3" />
-            </Link>
-          )}
-        </div>
-
-        {/* Core Capabilities Section (4 Minimal Borderless Cards) */}
-        <div className="w-full pt-10 space-y-4">
-          <div className="text-left pb-1">
-            <h2 className="text-xs font-mono uppercase tracking-wider text-neutral-500 font-bold">
-              Core Capabilities
-            </h2>
+              {hasPreviousWork ? (
+                <>
+                  <span>Continue</span>
+                  {workflowCount > 0 && (
+                    <span className="mono text-[11px] text-white/70">
+                      {workflowCount} {workflowCount === 1 ? 'workflow' : 'workflows'}
+                    </span>
+                  )}
+                </>
+              ) : (
+                <span>Start building</span>
+              )}
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+            <a
+              href={GITHUB_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 h-10 px-4 text-neutral-400 hover:text-white font-medium text-[14px] rounded-lg transition-colors"
+            >
+              <span>GitHub</span>
+              <ArrowUpRight className="w-3.5 h-3.5" />
+            </a>
           </div>
+        </section>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-left">
-            {/* 1. Sequential Chaining */}
-            <div className="p-5 rounded-2xl bg-[#121214] space-y-2.5 hover:bg-[#151518] transition-colors border-none">
-              <div className="w-8 h-8 rounded-xl bg-[#FF6C37]/15 flex items-center justify-center text-[#FF6C37]">
-                <Layers className="w-4 h-4" />
-              </div>
-              <h3 className="text-sm font-bold text-white">Chained Request Pipeline</h3>
-              <p className="text-xs text-neutral-400 leading-relaxed">
-                Run multi-step HTTP requests in exact sequence with drag-and-drop reordering, step skipping, and live latency metrics.
-              </p>
-            </div>
+        {/* Minimal chain preview */}
+        <section aria-label="Example request chain" className="mt-20 w-full max-w-md">
+          <ol className="relative mono text-[13px] space-y-2">
+            <span aria-hidden="true" className="absolute left-[19px] top-6 bottom-6 w-px bg-gradient-to-b from-[#FF6C37]/60 to-[#FF6C37]/0" />
+            {[
+              { m: 'POST', c: 'text-amber-400', p: '/signup', r: <span className="text-neutral-600">201</span> },
+              { m: 'POST', c: 'text-amber-400', p: '/login', r: <span className="text-[#FF8A5C]">→ {'{{token}}'}</span> },
+              { m: 'GET', c: 'text-emerald-400', p: '/me', r: <span className="text-emerald-400">200 ✓</span> },
+            ].map((s) => (
+              <li key={s.p} className="relative flex items-center gap-4 h-12 pl-3 pr-4 rounded-xl bg-white/[0.03]">
+                <span className="w-4 h-4 rounded-full bg-[#09090b] ring-1 ring-[#FF6C37]/70 grid place-items-center">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#FF6C37]" />
+                </span>
+                <span className={`w-10 text-[11px] font-semibold ${s.c}`}>{s.m}</span>
+                <span className="text-neutral-200">{s.p}</span>
+                <span className="ml-auto text-[12px]">{s.r}</span>
+              </li>
+            ))}
+          </ol>
+        </section>
 
-            {/* 2. Token Extraction & Interpolation */}
-            <div className="p-5 rounded-2xl bg-[#121214] space-y-2.5 hover:bg-[#151518] transition-colors border-none">
-              <div className="w-8 h-8 rounded-xl bg-[#FF6C37]/15 flex items-center justify-center text-[#FF6C37]">
-                <Key className="w-4 h-4" />
+        {/* Features */}
+        <section className="mt-28 mb-24 w-full max-w-3xl">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-10 gap-y-7">
+            {FEATURES.map((f) => (
+              <div key={f.tag}>
+                <div className="mono text-[11px] text-neutral-500">{f.tag}</div>
+                <p className="mt-1.5 text-[14px] leading-relaxed text-neutral-300">{f.body}</p>
               </div>
-              <h3 className="text-sm font-bold text-white">Dynamic Variable Extraction</h3>
-              <p className="text-xs text-neutral-400 leading-relaxed">
-                Extract values like <code className="text-[#FF8A5C] bg-[#FF6C37]/10 px-1 py-0.5 rounded text-[10px]">data.token</code> via JSONPath and automatically inject them as <code className="text-[#FF8A5C] bg-[#FF6C37]/10 px-1 py-0.5 rounded text-[10px]">&#123;&#123;token&#125;&#125;</code> into downstream requests.
-              </p>
-            </div>
-
-            {/* 3. Automatic Cookie Jar */}
-            <div className="p-5 rounded-2xl bg-[#121214] space-y-2.5 hover:bg-[#151518] transition-colors border-none">
-              <div className="w-8 h-8 rounded-xl bg-[#FF6C37]/15 flex items-center justify-center text-[#FF6C37]">
-                <Cookie className="w-4 h-4" />
-              </div>
-              <h3 className="text-sm font-bold text-white">Automatic Cookie Jar</h3>
-              <p className="text-xs text-neutral-400 leading-relaxed">
-                Captures session cookies from <code className="text-neutral-300 text-[10px]">Set-Cookie</code> headers and automatically forwards them across consecutive steps.
-              </p>
-            </div>
-
-            {/* 4. Local-First & Private Storage */}
-            <div className="p-5 rounded-2xl bg-[#121214] space-y-2.5 hover:bg-[#151518] transition-colors border-none">
-              <div className="w-8 h-8 rounded-xl bg-[#FF6C37]/15 flex items-center justify-center text-[#FF6C37]">
-                <ShieldCheck className="w-4 h-4" />
-              </div>
-              <h3 className="text-sm font-bold text-white">Private & Local Storage</h3>
-              <p className="text-xs text-neutral-400 leading-relaxed">
-                No accounts, no external cloud syncing, and zero telemetry tracking. All workflow definitions and run history remain stored in your browser.
-              </p>
-            </div>
+            ))}
           </div>
-        </div>
+        </section>
       </main>
 
-      {/* Minimal Footer */}
-      <footer className="relative z-10 w-full max-w-5xl mx-auto px-6 py-6 flex flex-col sm:flex-row items-center justify-between text-xs text-neutral-500 gap-3 border-none">
-        <div>Putman • Open Source Local-First API Workflow Runner</div>
-        <div className="flex items-center gap-4">
-          <button
-            type="button"
-            onClick={handleContinueWork}
-            className="text-neutral-400 hover:text-white transition-colors cursor-pointer border-none bg-transparent"
-          >
-            {hasPreviousWork ? 'Continue Work' : 'Workflows'}
-          </button>
-          <span>•</span>
-          <span className="text-neutral-600">Apache 2.0 / MIT</span>
+      {/* Footer */}
+      <footer className="relative z-10 w-full max-w-5xl mx-auto px-6 py-8 flex items-center justify-between text-[12px] text-neutral-600">
+        <span>Putman · MIT</span>
+        <div className="flex items-center gap-5">
+          <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer" className="hover:text-neutral-300 transition-colors">GitHub</a>
+          <a href={EDGE_RUNNER_URL} target="_blank" rel="noopener noreferrer" className="hover:text-neutral-300 transition-colors">Edge runner</a>
+          {!isDesktopApp && (
+            <Link href="/version" className="hover:text-neutral-300 transition-colors">Desktop</Link>
+          )}
         </div>
       </footer>
     </div>
