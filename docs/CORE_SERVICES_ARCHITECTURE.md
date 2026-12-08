@@ -247,6 +247,14 @@ Modular, decoupled Postman/Bruno-grade workspace ergonomics for configuring sequ
   | `⌘↵` / `Ctrl+↵` | Test current step | `putman:test-current-step` event → editor `handleTestSingleStep` |
   | `⌘⇧↵` / `Ctrl+Shift+↵` | Run whole workflow | `headerState.onRunWorkflow` (Preflight modal) |
 - **New workflow deep link**: `/workflows?new=1` (or the `putman:new-workflow` event) opens the create form on the Workflows page.
+- **Desktop-only command**: when `window.putmanDesktop.checkForUpdates` exists, a *Desktop* group shows *Check for updates* / *Update available: vX* (via `getUpdateStatus()`), opening `/version/<installed-version>`.
+
+### 🏷️ Desktop Version Pages (`/version`, `/version/[version]`, `/api/version`)
+- **Source of truth**: `src/lib/releaseInfo.ts` (`LATEST_DESKTOP_VERSION`, release date, installer asset names, semver helpers). Bump it on every desktop release.
+- **`/version/[version]`** (`src/app/version/[version]/page.tsx`, dynamic, `noindex`): compares the URL version with the latest → *Update available* (old → new, accent download buttons), *Up to date*, *Pre-release*, or *Unrecognized*. Rendered by `src/components/DesktopVersionView.tsx`.
+- **`/version`**: static latest-release download page.
+- **Entry points** (all hidden inside the desktop app via `window.putmanDesktop`): landing page header *Download App* + hero link *Download Putman Desktop for Windows & Linux* (`src/app/page.tsx`), and the scale-test notice's *Download Desktop App* button (`src/app/workflows/[id]/scale-test/page.tsx`, opens `/version` in a new tab so a running test isn't lost).
+- **`GET /api/version`**: JSON `{ latest, releasedAt, versionPage, releasesUrl, downloads[] }`, cached 5 min, CORS `*`; polled by Putman Desktop at most once a day. See `docs/WEBSITE_TO_DESKTOP_MERGING_GUIDE.md` §5.
 
 ### 🛰️ Execution Route Badge (Local / Edge / Desktop)
 - `src/lib/routeTelemetry.ts` passively listens to the existing `putman:route-dispatched` events from `runnerClient.ts` (no routing changes). The last event per `METHOD URL` is the route that actually produced the response, so edge → browser fallbacks are reported correctly.

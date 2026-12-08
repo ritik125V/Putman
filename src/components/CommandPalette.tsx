@@ -19,6 +19,7 @@ import {
   FileText,
   Workflow,
   CornerDownLeft,
+  ArrowUpCircle,
 } from 'lucide-react';
 import { useWorkflowHeader } from '@/core/workflowHeaderContext';
 import { useTheme } from '@/core/theme/themeContext';
@@ -30,7 +31,7 @@ export const TEST_CURRENT_STEP_EVENT = 'putman:test-current-step';
 
 interface Command {
   id: string;
-  group: 'Workflow' | 'Navigate' | 'Open Workflow' | 'Theme';
+  group: 'Workflow' | 'Navigate' | 'Open Workflow' | 'Desktop' | 'Theme';
   label: string;
   hint?: string;
   shortcut?: string;
@@ -70,6 +71,7 @@ export function CommandPalette() {
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
   const [workflows, setWorkflows] = useState<{ _id: string; name: string; steps?: unknown[] }[]>([]);
+  const [desktopInfo, setDesktopInfo] = useState<{ current: string; latest?: string | null; updateAvailable?: boolean } | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
@@ -146,6 +148,16 @@ export function CommandPalette() {
       setWorkflows([]);
     }
     requestAnimationFrame(() => inputRef.current?.focus());
+
+    // Putman Desktop only: show installed version and whether an update exists
+    const desktop = (window as any).putmanDesktop;
+    if (desktop?.checkForUpdates) {
+      setDesktopInfo((prev) => prev ?? { current: desktop.appVersion });
+      desktop
+        .getUpdateStatus?.()
+        .then((info: any) => info && setDesktopInfo({ current: info.current || desktop.appVersion, latest: info.latest, updateAvailable: info.updateAvailable }))
+        .catch(() => {});
+    }
   }, [open]);
 
   const commands = useMemo<Command[]>(() => {
@@ -187,6 +199,17 @@ export function CommandPalette() {
       });
     }
 
+    if (desktopInfo) {
+      list.push({
+        id: 'desktop-updates',
+        group: 'Desktop',
+        label: desktopInfo.updateAvailable ? `Update available: v${desktopInfo.latest}` : 'Check for updates',
+        hint: `installed v${desktopInfo.current}`,
+        icon: ArrowUpCircle,
+        run: () => (window as any).putmanDesktop?.checkForUpdates?.(),
+      });
+    }
+
     for (const t of availableThemes) {
       list.push({
         id: `theme-${t.id}`,
@@ -198,7 +221,7 @@ export function CommandPalette() {
       });
     }
     return list;
-  }, [workflowId, headerState, workflows, availableThemes, themeId, router, setTheme, pathname]);
+  }, [workflowId, headerState, workflows, availableThemes, themeId, router, setTheme, pathname, desktopInfo]);
 
   const filtered = useMemo(
     () => commands.filter((c) => fuzzyMatch(`${c.group} ${c.label} ${c.hint ?? ''}`, query)),

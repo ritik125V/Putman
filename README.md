@@ -195,7 +195,7 @@ PORT=3000 node .next/standalone/server.js
 
 For unrestricted OS kernel sockets, arbitrary restricted headers (`User-Agent`, `Origin`, `Referer`, `Cookie`), and native Tokio load testing without browser socket limits, use the companion Electron + Rust desktop app ([**putman-desktop**](https://github.com/ritik125V/putman-desktop), `Port 3334`).
 
-- **End Users**: Download installers for Windows (`.exe`), macOS (`.dmg`), or Linux (`.AppImage` / `.deb`) from [**GitHub Releases**](https://github.com/ritik125V/putman-desktop/releases).
+- **End Users**: Download installers for Windows (`.exe` installer or portable) or Linux (`.AppImage` / `.deb`) from [**putman.r8r.in/version**](https://putman.r8r.in/version) or [**GitHub Releases**](https://github.com/ritik125V/putman-desktop/releases). The desktop app checks `/api/version` daily and links to `/version/<your-version>` when an update is available.
 - **Developers (Local)**:
 
 ```bash
